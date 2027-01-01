@@ -1,6 +1,7 @@
 /* Reminders that repeat. One optional text on a reminder, `repeat`: the kind, the day of the pattern this one stands for, and the time of the pattern: "week 2027-01-18 16:30".
    That day stays when only this one is moved. It may be a day the month does not have: "month 2027-02-31" is the 31st, and falls on the 28th. " >" at the end: a done copy. */
 import { WEEK, MONTH, TIME, HOLDS, FOLLOWS, DAYS, plus, weekday, nth, timeOf } from './words.js';
+import { keepBoth } from './merge.js';
 
 export const KINDS = { day: 'Daily', weekday: 'Weekdays', week: 'Weekly', fortnight: 'Every 2 weeks', month: 'Monthly', year: 'Yearly' };
 // Text this version does not know is kept and does nothing.
@@ -58,7 +59,7 @@ export function reopen(t, x) {
   if (p?.passed && x.done) {
     const row = goesOn(t, x.id), copies = copiesOf(t.items, rowOf(x.id)), was = { ...x, id: row?.id, done: '', repeat: x.repeat.slice(0, -2) }, then = { ...was }, still = { ...was };
     onward(then, copies); onward(still, copies.filter(c => c !== x));
-    if (row && ['title', 'due', 'time', 'repeat'].every(k => (row[k] || '') === (then[k] || '')) && still.repeat === was.repeat) { drop(t.items, x); return Object.assign(row, was); }
+    if (row && ['title', 'due', 'time', 'repeat', 'note'].every(k => (row[k] || '') === (then[k] || '')) && still.repeat === was.repeat) { drop(t.items, x); return Object.assign(row, was); }
     delete x.repeat;
   }
   x.done = ''; return x;
@@ -68,9 +69,10 @@ export const stop = (t, x, gone) => { if (!x.done && parse(x.repeat)) t.stopped 
 // A pattern given by hand counts from its own day: what was done before no longer moves it.
 export const start = (t, x) => { delete t.stopped?.[x.id]; for (const c of copiesOf(t.items, x.id)) delete c.repeat; };
 // What a saved form changes: only what differs from what it showed, because the reminder may have been ticked or moved elsewhere while it was open.
+// A note that was changed in both places is kept twice, or a long text would be lost.
 // A new time counts for the ones after too; a time that only this one lost does not.
 export function edited(now, shown, said) {
-  const has = (a, b) => (a || '') === (b || ''), keep = k => has(said[k], shown[k]) ? now[k] ?? '' : said[k], row = { title: keep('title'), due: keep('due'), time: keep('time') }; if (!('repeat' in said)) return row;
+  const has = (a, b) => (a || '') === (b || ''), keep = k => has(said[k], shown[k]) ? now[k] ?? '' : said[k], row = { title: keep('title'), due: keep('due'), time: keep('time'), ...'note' in said && { note: (has(said.note, shown.note) || has(now.note, shown.note) ? keep('note') : keepBoth(said.note, now.note)) || undefined } }; if (!('repeat' in said)) return row;
   const chosen = !has(said.repeat, parse(shown.repeat) && shown.repeat), r = chosen ? said.repeat : now.repeat, p = parse(r);
   return { ...row, repeat: p && (chosen || !has(said.time, shown.time)) ? text(p.kind, p.slot, row.time) : r || undefined };
 }
@@ -90,7 +92,7 @@ export function settle(t) {
     if (x.done) { if (copies.some(c => c.done === x.done)) x.done = ''; else { tick(t, x, x.done); copies = copiesOf(items, x.id); } }   // ticked by an older version, or before another device gave it a pattern; perhaps the same one that was ticked here
     onward(x, copies);
     for (const c of copies) if (copies.some(d => parse(d.repeat).slot === parse(c.repeat).slot && d.done > c.done)) drop(items, c);   // the same one, ticked on two devices on different days
-    for (const y of items.filter(y => !y.done && !y.repeat && y.title === x.title && y.id.startsWith(`${x.id}@${parse(x.repeat).slot}@`))) drop(items, y);   // opened again on two devices, beside its row on one and into it on the other
+    for (const y of items.filter(y => !y.done && !y.repeat && y.title === x.title && (y.note || '') === (x.note || '') && y.id.startsWith(`${x.id}@${parse(x.repeat).slot}@`))) drop(items, y);   // opened again on two devices, beside its row on one and into it on the other
   }
   return t;
 }

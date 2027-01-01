@@ -1,17 +1,22 @@
 import { sync, changed, api, storeOf } from '/sync.js';
 import { status, TASK, tasksFor, doneCount, canTick, setGoal, putBack, validState, fresh, bodyAt, use } from '/habits/logic.js';
+import { pour } from '/habits/water.js';
 import { figure, bodyFigs, yearOf, yearGrid } from '/habits/progress.js';
 import { swipes } from '/swipe.js';
-import { moves, onDay, place, holds, keepTime, swap } from '/when.js';
+import { moves, onDay, place, holds, keepTime, swap, lengthOf, endFor, inWords, whole } from '/when.js';
 import { strip } from '/strip.js';
 import { clashes, freeTimes } from '/free.js';
 import { rest, slice } from '/unfold.js';
+import { evening } from '/evening.js';
 import { keys } from '/keys.js';
 import { words, given } from '/words.js';
 import { KINDS, parse, text as pattern, next, fits, label, settle, tick as tickOff, reopen, goesOn, start, stop, edited, repeats, KEEP } from '/repeat.js';
-import { find, marks } from '/find.js';
+import { find, marks, around, unseen } from '/find.js';
+import { firstLine, links } from '/note.js';
 import { lookBack, firstDays } from '/week.js';
 import { slides } from '/slide.js';
+import { courseWork, markOf } from '/course.js';
+import { service, placeName, directions, verb } from '/join.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -31,7 +36,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* Saved data. Each is one JSON value in localStorage that sync.js keeps equal to the server's. */
 const read = key => { try { return JSON.parse(localStorage.getItem(storeOf(key))); } catch { return null; } };
 const FULL = 'Could not save. Storage on this device is full or blocked.';
-const write = (key, value) => { try { localStorage.setItem(storeOf(key), JSON.stringify(value)); changed(key); return true; } catch { toast(FULL); } };
+const write = (key, value) => { try { localStorage.setItem(storeOf(key), JSON.stringify(value)); changed(key); return true; } catch { fail(FULL); } };
 const tasks = () => { const t = { items: [], canvasDone: {}, ...read('tasks') }; return settle(t); };
 const habits = () => { const s = read('habits'); return validState(s) ? use({ ...s, lifts: s.lifts ?? [] }) : null; };
 const journalKey = d => `journal-${d.slice(0, 4)}`;
@@ -51,10 +56,11 @@ async function loadCalendar() {
 }
 async function loadCanvas() { try { live.canvas = await api('/api/canvas'); live.canvasError = ''; } catch (e) { live.canvasError = why(e); } draw(); }
 const courseId = () => location.hash.match(/^#canvas-([\d~]+)$/)?.[1] || '';
+let askedCourse = 0;
 async function loadCourse() {
-  const id = courseId(); if (!id) return;
+  const id = courseId(), n = ++askedCourse; if (!id) return;   // only the newest question counts, as in loadCalendar
   if (live.course?.id !== id) { live.course = null; live.courseError = ''; }
-  try { const c = await api(`/api/canvas?course=${id}`); if (id !== courseId()) return; live.course = { id, ...c }; live.courseError = ''; } catch (e) { if (id !== courseId()) return; live.courseError = why(e); }
+  try { const c = await api(`/api/canvas?course=${id}`); if (n !== askedCourse) return; live.course = { id, ...c }; live.courseError = ''; } catch (e) { if (n !== askedCourse) return; live.courseError = why(e); }
   draw();
 }
 
@@ -107,12 +113,13 @@ async function save({ url, allDay }, m) {
 const lastDay = e => e.allDay ? plus(e.end, -1) : iso(new Date(new Date(e.end) - 1));
 const firstDay = e => e.allDay ? e.start : iso(new Date(e.start));
 const eventsOn = d => (live.cal?.events || []).filter(e => firstDay(e) <= d && (lastDay(e) >= d || firstDay(e) === d)).sort((a, b) => b.allDay - a.allDay || a.start.localeCompare(b.start));
+const workRow = (a, ticked) => ({ kind: 'canvas', id: a.id, title: a.title, url: a.url, read: a.read, sub: a.course || 'Canvas', courseId: a.courseId, done: ticked[a.id] || (a.done ? 'canvas' : ''), day: a.due ? iso(new Date(a.due)) : '', time: a.due ? new Date(a.due).toTimeString().slice(0, 5) : '' });
 // Reminders and Canvas work in one list.
 function todo() {
   const t = tasks();
   return [
-    ...t.items.map(x => ({ kind: 'task', id: x.id, title: x.title, day: x.due || '', time: x.time || '', done: x.done, sub: !x.done && KINDS[parse(x.repeat)?.kind] || '' })),
-    ...(live.canvas?.items || []).map(a => ({ kind: 'canvas', id: a.id, title: a.title, url: a.url, read: a.read, sub: a.course || 'Canvas', done: t.canvasDone[a.id] || (a.done ? 'canvas' : ''), day: iso(new Date(a.due)), time: new Date(a.due).toTimeString().slice(0, 5) })),
+    ...t.items.map(x => ({ kind: 'task', id: x.id, title: x.title, day: x.due || '', time: x.time || '', done: x.done, sub: !x.done && KINDS[parse(x.repeat)?.kind] || '', note: x.note })),
+    ...(live.canvas?.items || []).map(a => workRow(a, t.canvasDone)),
   ].sort((a, b) => (a.day || '9').localeCompare(b.day || '9') || (a.time || '99').localeCompare(b.time || '99'));
 }
 // Work due before now says so in words. Colour alone is easy to miss.
@@ -121,16 +128,22 @@ const lateBy = (day, time) => { const n = Math.round((at(today()) - at(day)) / 8
 // A place to break inside a very long word, never closer than four letters to its end
 const long4 = t => esc(String(t ?? '').replace(/\p{L}{14,}/gu, w => [...w].map((c, i, a) => i >= 4 && i <= a.length - 4 ? `\u00ad${c}` : c).join('')));
 const fileName = t => { const m = String(t).length > 24 && String(t).match(/^(.+)(.{8}\.[a-z0-9]{2,5})$/i); return m ? `<span class="file" title="${esc(t)}"><span>${esc(m[1])}</span><span>${esc(m[2])}</span></span>` : long4(t); };
+// In large text, or a very narrow window, hardly anything of the start would show: then the whole name does, over more lines.
+const names = () => { for (const f of document.querySelectorAll('.file')) { f.classList.remove('whole'); const a = f.firstElementChild; f.classList.toggle('whole', a.scrollWidth > a.clientWidth && a.clientWidth < 2 * a.offsetHeight); } };
+new ResizeObserver(() => requestAnimationFrame(names)).observe($('#main'));
 // Canvas work opens inside LifeOS when it has text to read; files and outside links open in a new tab.
 const opens = (x, text) => x.read ? `<button data-do="read" data-id="${esc(x.read)}" data-title="${esc(x.title)}" data-url="${esc(x.url)}">${text}</button>` : `<div>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${text}</a>` : text}</div>`;
-const tick = x => `<input type="checkbox" class="tick" data-tick="${x.kind}" data-id="${esc(x.id)}" aria-label="Done: ${esc(x.title)}" ${x.done ? 'checked' : ''} ${x.done === 'canvas' ? 'disabled' : ''}>`;
+const tick = x => `<input type="checkbox" class="tick" data-tick="${x.kind}" data-id="${esc(x.id)}" aria-label="Done: ${esc(x.title)}" ${x.done ? 'checked' : ''} ${x.done === 'canvas' || x.locked ? 'disabled' : ''}>`;
 const taskText = (x, text) => x.kind === 'task' ? `<button data-do="task" data-id="${esc(x.id)}">${text}</button>` : opens(x, text);
 const mine = x => x?.kind === 'task' ? 'hand' : '';   // reminders the owner wrote are typed, as the Diary is in Habits
 const taskKey = x => `${x.kind}-${x.id}`, eventKey = (e, d) => `${e.url}-${e.start}-${d}`;   // the same row keeps its name when the page is redrawn, so it can glide
+const bold = (text, q) => marks(text, q).map(([t, on]) => on ? `<b>${esc(t)}</b>` : esc(t)).join('');
+// The quiet second line. A note comes last, as its first line, and only the note is cut short. lost: what Find found nowhere but in the note, so the words around it show instead.
+const under = (sub, note, lost = '', line = lost ? around(note, lost) : firstLine(note)) => line ? `<small>${sub ? `<span>${esc(sub)},</span> ` : ''}<span class="hand">${lost ? bold(line, lost) : esc(line)}</span></small>` : sub ? `<small>${esc(sub)}</small>` : '';
 const taskRow = (x, showDay) => {
   const late = !x.done && x.day && lateBy(x.day, x.time), time = x.time ? clock(`${x.day || today()}T${x.time}`) : '', sub = [x.sub, showDay && time].filter(Boolean).join(', ');
-  const text = `<span class="${mine(x)}${x.done ? ' done' : ''}">${fileName(x.title)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`;
-  const date = late || (showDay ? x.day ? (x.day > plus(today(), 300) ? dayYear : dayName)(x.day) : '' : time || (x.done ? '' : x.day ? 'Any time' : 'Pick a day'));
+  const text = `<span class="${mine(x)}${x.done ? ' done' : ''}">${fileName(x.title)}</span>${under(sub, x.note)}`;
+  const date = late || esc(x.mark) || (showDay ? x.day ? (x.day > plus(today(), 300) ? dayYear : dayName)(x.day) : '' : time || (x.done ? '' : x.day ? 'Any time' : 'Pick a day'));
   return `<li class="row" data-key="${esc(taskKey(x))}">${tick(x)}${taskText(x, text)}<time class="${late ? 'late' : ''}">${x.kind === 'task' && !x.done ? whenBtn(x, date) : date}</time></li>`;
 };
 // The date of a reminder is a button that moves it (when.js), and so is the time of an event. Canvas dates are the teacher's, and stay words.
@@ -140,27 +153,40 @@ const eventText = (e, text) => `<button data-do="event" data-n="${live.cal.event
 // An event that runs past midnight is on more than one day, and each day shows its own part.
 const eventTime = (e, d) => e.allDay || firstDay(e) < d && lastDay(e) > d ? 'All day' : firstDay(e) < d ? `Until ${clock(e.end)}` : clock(e.start);
 const canMove = e => !e.repeats && !e.guests && e.end > e.start;   // a slip of the finger must not write to guests, and the calendar takes no event without a length
-const eventRow = (e, d) => `<li data-key="${esc(eventKey(e, d))}" class="row ${!e.allDay && Date.parse(e.end) <= Date.now() ? 'over' : ''}">${dot(e)}${eventText(e, `${long4(e.title)}${e.location ? `<small>${esc(e.location)}</small>` : ''}`)}<time>${canMove(e) ? whenBtn(e, eventTime(e, d)) : eventTime(e, d)}</time></li>`;
+// Its meeting can be joined from 10 minutes before the start until the end.
+const joins = e => e?.link && !e.allDay && Date.parse(e.start) - Date.now() <= 6e5 && Date.parse(e.end) > Date.now() ? away(e.link, `join ${e.url}`, verb(e.link), `${verb(e.link)} ${e.title}`) : '';
+const eventRow = (e, d, more = '') => `<li data-key="${esc(eventKey(e, d))}" class="row ${!e.allDay && Date.parse(e.end) <= Date.now() ? 'over' : ''}">${dot(e)}${eventText(e, `${long4(e.title)}${e.location ? `<small>${esc(placeName(e.location))}</small>` : ''}`)}<time>${canMove(e) ? whenBtn(e, eventTime(e, d)) : eventTime(e, d)}</time>${more}</li>`;
 // One day in the order it happens: all day, any time, then by the clock. Finished reminders without a time go last.
 const dayItems = (d, evs, due) => [...evs.map(e => ({ e, k: e.allDay ? '0' : firstDay(e) < d ? '2' : `2${local(e.start).slice(11)}` })), ...due.map(x => ({ x, k: x.time ? `2${x.time}` : x.done ? '3' : '1' }))].sort((a, b) => a.k.localeCompare(b.k));
 const itemRow = (i, d) => i.e ? eventRow(i.e, d) : taskRow(i.x);
 const rows = (items, d) => items.map(i => itemRow(i, d)).join('');
 const calNote = () => live.calError ? note(live.calError) : live.cal ? '' : '<p class="soft small">Loading your calendar</p>';
 
+// Out of LifeOS, and only when pressed. Keyed, so it fades in when its time comes (glide).
+const away = (href, id, text, label = text) => `<a class="btn" data-id="${id}" data-key="${esc(href)}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(label)}">${esc(text)}</a>`;
 // Only the first number is big, or "1 hr 8 min" reads as 18.
 const big = m => m < 60 ? `${m}<i>min</i>` : `${Math.floor(m / 60)}<i>hr${m % 60 ? ` ${m % 60} min` : ''}</i>`;
 function nextRow({ e, x }) {
-  const start = Date.parse(e ? e.start : `${today()}T${x.time}`), end = e && Date.parse(e.end), now = Date.now(), on = start <= now, times = e && `${clock(e.start)} to ${clock(e.end)}`, own = e ? canMove(e) : x.kind === 'task', sub = [own ? '' : times || clock(start), e ? e.location : x.sub].filter(Boolean).join(', ');
-  const text = `<strong class="${mine(x)}">${esc((e || x).title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}`;
-  return `<li class="next" data-key="${esc(e ? eventKey(e, today()) : taskKey(x))}"><div class="what">${e ? eventText(e, text) : tick(x) + taskText(x, text)}${own ? `<time>${whenBtn(e || x, times || clock(start))}</time>` : ''}</div><div class="count"><span>${on ? 'Ends in' : e ? 'Starts in' : 'Due in'}</span><b>${big(Math.max(1, Math.ceil(((on ? end : start) - now) / 6e4)))}</b></div>${on ? `<div class="bar" style="--p:${Math.round((now - start) / (end - start) * 100)}%"></div>` : ''}</li>`;
+  const start = Date.parse(e ? e.start : `${today()}T${x.time}`), end = e && Date.parse(e.end), now = Date.now(), on = start <= now, times = e && `${clock(e.start)} to ${clock(e.end)}`, own = e ? canMove(e) : x.kind === 'task', sub = [own ? '' : times || clock(start), e ? placeName(e.location) : x.sub].filter(Boolean).join(', ');
+  const text = `<strong class="${mine(x)}">${esc((e || x).title)}</strong>${under(sub, x?.note)}`;
+  return `<li class="next" data-key="${esc(e ? eventKey(e, today()) : taskKey(x))}"><div class="what">${e ? eventText(e, text) : tick(x) + taskText(x, text)}${own ? `<time>${whenBtn(e || x, times || clock(start))}</time>` : ''}${joins(e)}</div><div class="count"><span>${on ? 'Ends in' : e ? 'Starts in' : 'Due in'}</span><b>${big(Math.max(1, Math.ceil(((on ? end : start) - now) / 6e4)))}</b></div>${on ? `<div class="bar" style="--p:${Math.round((now - start) / (end - start) * 100)}%"></div>` : ''}</li>`;
 }
 // Today as one list. The line is the time now; whatever comes next, or is on already, sits right under it.
-function dayList(evs, due) {
+function dayList(evs, due, eve) {
   const now = Date.now(), k = `2${local(now).slice(11)}`, items = dayItems(today(), evs, due), on = i => i.e && !i.e.allDay && i.k <= k && Date.parse(i.e.end) > now;
   const after = [...items.filter(on), ...items.filter(i => i.k > k)], next = after.find(i => i.k < '3' && !i.x?.done);
   const later = (live.cal?.events || []).filter(e => !e.allDay && Date.parse(e.start) > now).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
-  const none = `<li class="next"><div class="what"><div><strong>Nothing left today</strong>${later ? `<small>Next: ${esc(later.title)}, ${inline(dayName(firstDay(later)))} ${clock(later.start)}</small>` : ''}</div></div></li>`;
-  return `<ul>${rows(items.filter(i => i.k <= k && !on(i)), today())}<li class="now" data-key="now"><time>${clock(now).replace(/^[\d:]+/, '<b>$&</b>')}</time></li>${next || !live.cal ? '' : none}${after.map(i => i === next ? nextRow(i) : itemRow(i, today())).join('')}</ul>`;
+  const none = `<li class="next"><div class="what"><div><strong>Nothing left today</strong>${later && !(eve && firstDay(later) <= plus(today(), 1)) ? `<small>Next: ${esc(later.title)}, ${inline(dayName(firstDay(later)))} ${clock(later.start)}</small>` : ''}</div></div></li>`;
+  return `<ul>${rows(items.filter(i => i.k <= k && !on(i)), today())}<li class="now" data-key="now"><time>${clock(now).replace(/^[\d:]+/, '<b>$&</b>')}</time></li>${next || !live.cal ? '' : none}${after.map(i => i === next ? nextRow(i) : i.e ? eventRow(i.e, today(), joins(i.e)) : itemRow(i, today())).join('')}</ul>`;
+}
+// Tomorrow in the rows of Plan, at most four. It is called free only when everything that could be on it is loaded.
+const knows = d => live.cal?.span[0] <= Date.now() && live.cal.span[1] >= +new Date(`${plus(d, 1)}T00:00:00`);   // the weeks loaded may still be later ones, from Plan
+function tomorrow(d, due) {
+  const evs = eventsOn(d), items = dayItems(d, evs, due), more = items.length - 4, first = evs.find(e => !e.allDay && firstDay(e) === d), leads = items.find(i => i.x?.time || i.e === first)?.e;
+  const failed = (m, text) => m && !unset.has(m) && text, some = items.length > 0;
+  const gap = failed(live.calError, 'Your calendar could not be checked') || !live.calError && !knows(d) && 'Loading your calendar' || failed(live.canvasError, `${some ? '' : 'No events or reminders. '}Canvas could not be checked`) || !live.canvas && !live.canvasError && 'Loading from Canvas' || (some ? '' : 'Nothing planned');
+  const open = items.filter(i => i.e || !i.x.done), four = new Set([...open, ...items.filter(i => !open.includes(i))].slice(0, 4)), shown = items.filter(i => four.has(i));   // work that is done never pushes out what is still to come
+  return `<section class="card tomorrow" data-key="tomorrow"><div><h2>Tomorrow</h2>${first && shown[0].e !== first ? `<span class="soft small">${leads ? 'First' : 'First event'} at ${clock(first.start)}</span>` : ''}</div>${items.length ? `<ul>${rows(shown, d)}</ul>` : ''}${gap ? `<p class="soft${items.length ? ' small' : ''}">${gap}</p>` : ''}${more > 0 ? `<button data-do="onPlan" data-id="onPlan" data-d="${d}" aria-label="${more} more tomorrow, on Plan">${more} more</button>` : ''}</section>`;
 }
 // A block with one number. Without a number it is only a name and a line.
 const stat = (href, name, line, n, unit, made, part) => n === undefined ? `<a class="stat quiet" href="${href}">${name}<small class="soft">${esc(line)}</small></a>`
@@ -247,9 +273,9 @@ const stripOf = days => `<div class="strip"><div><p aria-hidden="true"></p><div 
 }).join('')}<b class="mark"></b></div></div><div class="new">${ADD}</div></div>`;
 const VIEWS = {
   today() {
-    const t = today(), all = todo(), overdue = all.filter(x => !x.done && x.day && x.day < t), due = all.filter(x => x.day === t && (!x.done || x.done === t || x.done === 'canvas') || x.day && x.day < t && x.done === t), soon = all.filter(x => !x.done && x.day > t && x.day <= plus(t, 7));
+    const t = today(), all = todo(), overdue = all.filter(x => !x.done && x.day && x.day < t), due = all.filter(x => x.day === t && (!x.done || x.done === t || x.done === 'canvas') || x.day && x.day < t && x.done === t), next = plus(t, 1), evs = eventsOn(t), eve = evening(evs, due, t, Date.now()) && (knows(t) && (live.canvas || live.canvasError) || new Date().getHours() > 17), soon = all.filter(x => !x.done && x.day > (eve ? next : t) && x.day <= plus(t, 7));   // before 6 pm only once it is known that nothing is left
     return `<div class="top"><h1 class="date">${at(t).toLocaleDateString([], { weekday: 'long' })}<small>${at(t).toLocaleDateString([], { day: 'numeric', month: 'long' })}${live.weather?.sky ? `<span class="brief">, ${live.weather.temp}°, ${esc(live.weather.text.toLowerCase())}</span>` : ''}</small></h1><div>${FIND}${ADD}</div></div>
-    <div class="two day-first split">${late(overdue)}<div class="days"><section class="card" aria-label="Today">${calNote()}${dayList(eventsOn(t), due)}</section>${goals()}${week()}${progress()}${soon.length ? `<section class="card"><h2>Next 7 days</h2><ul>${soon.map(x => taskRow(x, true)).join('')}</ul></section>` : ''}</div>
+    <div class="two day-first split">${late(overdue)}<div class="days"><section class="card" aria-label="Today">${calNote()}${dayList(evs, due, eve)}</section>${eve ? tomorrow(next, all.filter(x => x.day === next)) : ''}${goals()}${week()}${progress()}${soon.length ? `<section class="card"><h2>Next 7 days</h2><ul>${soon.map(x => taskRow(x, true)).join('')}</ul></section>` : ''}</div>
     <div>${weatherTile()}<div class="pairs">${foodTile()}${habitsTile()}</div></div></div>`;
   },
   plan() {
@@ -264,15 +290,19 @@ const VIEWS = {
   canvas() {
     const id = courseId(), C = live.canvas, wait = '<p class="soft">Loading from Canvas</p>', off = '<p class="soft">Canvas did not share this. Your teacher may have turned it off.</p>';
     if (id) {
-      const c = live.course, name = C?.courses.find(x => x.id === id)?.name || 'Course', mark = a => a.score != null ? `${a.score}${a.points != null ? ` / ${a.points}` : ''}` : a.grade || a.state, late = a => a.due && a.score == null && !a.grade && !['Submitted', 'Excused'].includes(a.state) && Date.parse(a.due) < Date.now();
-      return `<div class="top"><h1>${esc(name)}</h1><div><button data-do="courses">All courses</button></div></div>${live.courseError ? note(live.courseError) : ''}
-      <div class="two tight"><section class="card"><h2>Assignments</h2><div>${!c ? live.courseError ? '' : wait : !c.assignments ? off : c.assignments.length ? `<ul>${c.assignments.map(a => `<li class="row plain">${opens(a, `<span>${fileName(a.title)}</span><small>${a.due ? `Due ${esc(inline(dayName(iso(new Date(a.due)))))}, ${clock(a.due)}` : 'No due date'}</small>`)}<time class="${late(a) ? 'late' : ''}">${esc(late(a) && lateBy(iso(new Date(a.due)), local(a.due).slice(11)) || mark(a))}</time></li>`).join('')}</ul>` : '<p class="soft">No assignments yet.</p>'}</div></section>
-      <section class="card"><h2>Modules</h2><div>${!c ? live.courseError ? '' : wait : !c.modules ? off : c.modules.length ? c.modules.map((m, i) => `<details data-n="${i}"><summary>${esc(m.name)}</summary>${!m.items ? '<p class="soft">Nothing to show in this module.</p>' : `<ul>${m.items.map(x => x.heading ? `<li><h3>${esc(x.title)}</h3></li>` : `<li class="row plain">${opens(x, fileName(x.title))}</li>`).join('')}</ul>`}</details>`).join('') : '<p class="soft">This course has no modules.</p>'}</div></section></div>`;
+      const c = live.course, name = C?.courses.find(x => x.id === id)?.name || 'Course', n = C?.courses.findIndex(x => x.id === id) ?? -1, turn = (by, icn, label) => icon(icn, `data-do="course" data-id="${by}" aria-label="${label}" aria-describedby="course" aria-disabled="${n < 0 || !C.courses[n + by]}"`);
+      // locked: until the to-do list is there, its name for this work is not known, and a tick could be lost
+      const ticked = tasks().canvasDone, { open, done } = courseWork((c?.assignments || []).map(a => { const mark = markOf(a); return { ...workRow(a, ticked), done: ticked[a.id] || (mark ? 'canvas' : ''), mark, locked: !C }; }), c ? todo().filter(x => x.courseId === id) : []);
+      const list = xs => `<ul>${xs.map(x => taskRow({ ...x, sub: !x.day ? 'No due date' : x.done ? `Due ${inline(dayName(x.day))}` : '', mark: x.done && (x.mark || (x.done === 'canvas' ? 'Done' : 'Marked done')) }, true)).join('')}</ul>`, rest = done.slice(5);
+      return `<div class="top of"><div><button data-do="courses">Back to Canvas</button><span>${turn(-1, 'back', 'Course before')}${turn(1, 'on', 'Next course')}</span></div><h1 id="course">${esc(name)}</h1></div>${live.courseError ? note(live.courseError) : ''}${!C && live.canvasError && live.canvasError !== live.courseError ? note(live.canvasError) : ''}
+      <div class="two tight"><div><section class="card"><h2>To do</h2><div>${!c ? live.courseError ? '' : wait : `${open.length ? list(open) : ''}${!c.assignments ? open.length + done.length ? off.replace('this', 'the full list') : off : ''}${!C ? live.canvasError ? '' : wait : !c.assignments || open.length ? '' : `<p class="soft">${done.length ? 'Nothing left to do.' : 'No assignments yet.'}</p>`}`}</div></section>
+      ${done.length ? `<section class="card"><h2>Done</h2><div>${list(done.slice(0, 5))}${rest.length ? `<details data-n="done"><summary data-id="done">${rest.length} more</summary>${list(rest)}</details>` : ''}</div></section>` : ''}</div>
+      <section class="card"><h2>Modules</h2><div>${!c ? live.courseError ? '' : wait : !c.modules ? off : c.modules.length ? c.modules.map((m, i) => `<details data-n="${i}"><summary data-id="module-${i}">${esc(m.name)}</summary>${!m.items ? '<p class="soft">Nothing to show in this module.</p>' : `<ul>${m.items.map(x => x.heading ? `<li><h3>${esc(x.title)}</h3></li>` : `<li class="row plain">${opens(x, fileName(x.title))}</li>`).join('')}</ul>`}</details>`).join('') : '<p class="soft">This course has no modules.</p>'}</div></section></div>`;
     }
-    const open = todo().filter(x => x.kind === 'canvas' && !x.done);
+    const open = todo().filter(x => x.kind === 'canvas' && !x.done), soonest = c => { const x = open.find(x => x.courseId === c.id), late = x && lateBy(x.day, x.time); return x ? `${long4(x.title)}, ${late ? `<span class="late">${late.replace(/^W/, 'w')}</span>` : inline(dayName(x.day))}` : 'Nothing due soon'; };
     return `<div class="top"><h1>Canvas</h1><div>${FIND}</div></div>${live.canvasError ? note(live.canvasError) : ''}${!C ? live.canvasError ? '' : wait : `
     <div class="two tight"><section class="card"><h2>To do</h2><div>${open.length ? `<ul>${open.map(x => taskRow(x, true)).join('')}</ul>` : '<p class="soft">Nothing left to do.</p>'}</div></section>
-    <div><section class="card"><h2>Courses</h2><div>${C.courses.length ? `<ul>${C.courses.map(c => `<li class="row plain"><div><a href="#canvas-${esc(c.id)}">${esc(c.name)}</a></div><time>${esc([c.grade, c.score != null ? `${c.score}%` : ''].filter(Boolean).join(', '))}</time></li>`).join('')}</ul>` : '<p class="soft">No active courses.</p>'}</div></section>
+    <div><section class="card"><h2>Courses</h2><div>${C.courses.length ? `<ul>${C.courses.map(c => `<li class="row plain"><div><a href="#canvas-${esc(c.id)}" data-id="course-${esc(c.id)}"><span>${esc(c.name)}</span><small>${soonest(c)}</small></a></div><time>${esc([c.grade, c.score != null ? `${c.score}%` : ''].filter(Boolean).join(', '))}</time></li>`).join('')}</ul>` : '<p class="soft">No active courses.</p>'}</div></section>
     <section class="card"><h2>Announcements</h2><div>${!C.announcements ? off : C.announcements.length ? `<ul>${C.announcements.map(a => `<li class="row plain">${opens(a, `<span>${esc(a.title)}</span><small>${esc(a.course)}</small>`)}<time>${a.posted ? esc(dayName(iso(new Date(a.posted)))) : ''}</time></li>`).join('')}</ul>` : '<p class="soft">None in the last two weeks.</p>'}</div></section></div></div>`}`;
   },
   // Not in the menus since the Diary in Habits took over. Still opens at /#journal, so older entries can be read.
@@ -321,9 +351,10 @@ const setAdding = on => { adding(on); $(on ? '.choices button' : '.add')?.focus(
 // Finds a control of the page again after a redraw. A ticked row that left the list hands over to the next one.
 function twin(a) {
   if (!a?.closest?.('main') || !(a.dataset.id || a.dataset.do)) return () => {};
-  const s = `#main ${a.closest('.choices') ? '.choices ' : ''}${a.localName}${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ''}${a.dataset.do ? `[data-do="${a.dataset.do}"]` : ''}`, nth = [...document.querySelectorAll(s)].indexOf(a);   // an event of several days has a row on each
-  const ticks = [...document.querySelectorAll('#main .tick:enabled')], n = ticks.indexOf(a.dataset.do === 'more' ? [...document.querySelectorAll('.later .tick')][4] : a), near = n < 0 ? [] : [...ticks.slice(n + 1), ...ticks.slice(0, n).reverse()].map(x => `#main .tick[data-id="${CSS.escape(x.dataset.id)}"]:enabled`);
-  return () => document.querySelectorAll(s)[nth] || $(s) || near.map($).find(Boolean) || (n < 0 ? undefined : $('#main'));
+  const seen = ':not(details:not([open])>ul *)';   // a row that is folded away cannot take the focus
+  const s = `#main ${a.closest('.choices') ? '.choices ' : ''}${a.localName}${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ''}${a.dataset.do ? `[data-do="${a.dataset.do}"]` : ''}${a.matches('.tick') ? ':enabled' : ''}${seen}`, nth = [...document.querySelectorAll(s)].indexOf(a);   // an event of several days has a row on each
+  const ticks = [...(a.closest('.tomorrow') || $('#main')).querySelectorAll('.tick:enabled')], n = ticks.indexOf(a.dataset.do === 'more' ? [...document.querySelectorAll('.later .tick')][4] : a), near = n < 0 ? [] : [...ticks.slice(n + 1), ...ticks.slice(0, n).reverse()].map(x => `#main .tick[data-id="${CSS.escape(x.dataset.id)}"]:enabled${seen}`);
+  return () => document.querySelectorAll(s)[nth] || $(s) || near.map($).find(Boolean) || (n < 0 && a.dataset.do !== 'onPlan' ? undefined : $('#main'));
 }
 let drawT, owed;
 function draw(move) {
@@ -334,13 +365,14 @@ function draw(move) {
   const t = tab(), was = !move && !calm() && !document.hidden && keyed();
   document.querySelectorAll('#los a,#side a').forEach(a => a.getAttribute('href') === (t === 'today' ? '/' : `/#${t}`) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.title = `${t[0].toUpperCase()}${t.slice(1)}, LifeOS`;
-  const back = twin(document.activeElement);
+  const back = twin(document.activeElement), eve = () => `${!!$('.tomorrow')} ${document.querySelectorAll('#main .btn').length}`, had = $('#main .days') ? eve() : null;
   const unfolded = move ? [] : [...document.querySelectorAll('#main details[open]')].map(d => d.dataset.n);
   $('#main').innerHTML = VIEWS[t]();
   if (isAdding()) adding(true);
   unfolded.forEach(n => { const d = $(`#main details[data-n="${n}"]`); if (d) d.open = true; });
+  if (!move && had !== null && had !== eve() && !dlg.open) still();   // Tomorrow or Join came or went while the page was open: what is under it has moved
   if (move) scrollTo(0, 0);
-  picker.placed(); if (was?.size) glide(was);
+  names(); picker.placed(); if (was?.size) glide(was);
   if (move) { $('#main').focus({ preventScroll: true }); if (!calm()) $('#main').animate({ opacity: [0, 1] }, { duration: 180, easing: 'ease-out' }); } else back()?.focus({ preventScroll: true });
 }
 
@@ -368,7 +400,7 @@ const bare = () => dlg.querySelectorAll('[type=date],[type=time],[type=datetime-
 for (const type of ['input', 'focusout']) dlg.addEventListener(type, bare);
 // b is the button in the row, or one in the pop-up itself: the next one then takes its place, and still goes back to the same row. Without one, or with the row out of sight, the movement in style.css is all there is.
 const show = (html, b) => {
-  const a = document.activeElement, within = dlg.contains(b); if (!within) { from = rowOf(b); home = twin(b?.closest('.choices') ? $('.add') : b || (when.contains(a) ? dateOf() : a)); } trip?.cancel(); dlg.innerHTML = html; bare(); dlg.showModal();
+  const a = document.activeElement, within = dlg.contains(b); if (!within) { from = rowOf(b); home = twin(b?.closest('.choices') ? $('.add') : b || (when.contains(a) ? dateOf() : a)); } trip?.cancel(); dlg.innerHTML = html; bare(); dlg.showModal(); names();
   if (within) dlg.getAnimations().forEach(a => a.finish());   // or it keeps the layout of the one before for a moment, and is measured in it
   fitDialog(); dlg.scrollTop = 0;   // focus may have scrolled it down to a button
   const s = within ? null : onRow(); trip = s && dlg.animate({ transform: [s.transform, 'none'], clipPath: [s.clipPath, 'inset(0px)'], opacity: [1, 1] }, { duration: 260, easing: EASE, fill: 'forwards' });   // held, so closing always starts from what is on the screen
@@ -381,13 +413,22 @@ dlg.addEventListener('close', () => {
   const { transform, clipPath, opacity } = getComputedStyle(dlg), now = { transform, clipPath: clipPath === 'none' ? 'inset(0px)' : clipPath, opacity };   // read before cancel
   trip?.cancel(); trip = dlg.animate(s ? [now, { opacity, offset: .9 }, { ...s, opacity: 0 }] : [now, { ...now, transform: `${new DOMMatrix(transform).translate(0, 10)}`, opacity: 0 }], { duration: 160, easing: s ? EASE : 'ease-in', fill: 'forwards' });   // on the row it fades last; without one it fades where it is
 });
+// What went wrong, in the pop-up that asked for it: behind it a toast is neither seen nor read out.
+const fail = m => { const says = dlg.open && dlg.querySelector('.err'); if (!says) return toast(m); says.textContent = m; reveal(says); };
 const local = v => { const d = new Date(v); return `${iso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const looking = () => picker.day || today();   // on Plan, something new starts on the day the strip names
 function taskDialog(id, b, text = '') {
   const x = tasks().items.find(x => x.id === id) || { title: text, due: looking() < today() ? today() : looking() };
-  show(`<h2 id="dialog-title">${id ? 'Edit reminder' : 'New reminder'}</h2><form data-form="task" data-id="${esc(id)}"><label>What<input class="hand" name="title" required maxlength="300" value="${esc(x.title)}"${id ? '' : ' placeholder="Call mum tomorrow 5pm"'}></label>${id ? '' : '<div class="reads"><p hidden><b></b><span><b class="hand"></b></span></p><button type="button" hidden>Keep the words</button><p class="said" role="status"></p></div>'}<div class="pair"><label>Date<input type="date" name="due" value="${esc(x.due)}"></label><label>Time<input type="time" name="time" value="${esc(x.time)}"></label></div>${x.done ? '' : '<div class="again"><label>Repeat<select name="repeat" aria-describedby="after"></select></label><p class="soft small" id="after"></p></div>'}${x.done ? `<label class="line"><input type="checkbox" name="done" value="${esc(x.done)}" checked>Done ${esc(inline(dayYear(x.done)))}</label>` : ''}<div class="act"><button class="go">Save reminder</button>${id ? '<button type="button" data-do="drop">Delete</button>' : ''}<button type="button" data-do="close">Cancel</button></div></form>`, b);
-  const form = dlg.querySelector('form'), fill = !x.done && again(form, x.repeat); form.shown = x; if (!id) reads(form, x.due, fill);
+  show(`<h2 id="dialog-title">${id ? 'Edit reminder' : 'New reminder'}</h2><form data-form="task" data-id="${esc(id)}"><label>What<input class="hand" name="title" required maxlength="300" value="${esc(x.title)}"${id ? '' : ' placeholder="Call mum tomorrow 5pm"'}></label>${id ? '' : '<div class="reads"><p hidden><b></b><span><b class="hand"></b></span></p><button type="button" hidden>Keep the words</button><p class="said" role="status"></p></div>'}<div class="pair"><label>Date<input type="date" name="due" value="${esc(x.due)}"></label><label>Time<input type="time" name="time" value="${esc(x.time)}"></label></div>${x.done ? '' : '<div class="again"><label>Repeat<select name="repeat" aria-describedby="after"></select></label><p class="soft small" id="after"></p></div>'}<label>Note<textarea class="hand" name="note" rows="1">${esc(x.note)}</textarea></label><p class="links" hidden></p>${x.done ? `<label class="line"><input type="checkbox" name="done" value="${esc(x.done)}" checked>Done ${esc(inline(dayYear(x.done)))}</label>` : ''}<p class="err" role="alert"></p><div class="act"><button class="go">Save reminder</button>${id ? '<button type="button" data-do="drop">Delete</button>' : ''}<button type="button" data-do="close">Cancel</button></div></form>`, b);
+  const form = dlg.querySelector('form'), fill = !x.done && again(form, x.repeat); form.shown = x; if (!id) reads(form, x.due, fill); noted(form);
   if (text) form.elements.title.setSelectionRange(text.length, text.length);
+}
+// The web addresses in the note stand under it as links, because text in a field cannot be pressed.
+function noted({ elements: { note } }) {
+  const box = note.parentElement.nextElementSibling; let was = '';
+  const look = () => { const html = links(note.value).map(l => `<a href="${esc(l.href)}" title="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.host)}</a>`).join(''); if (html !== was) box.innerHTML = was = html; box.hidden = !html; };
+  note.addEventListener('input', look); look();
+  note.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.repeat && !e.isComposing) { e.preventDefault(); note.form.requestSubmit(); } });
 }
 // "/#new=Call mum 5pm" opens New reminder with those words (words.js). Any page can open such an address, so it only fills in the form, one waits at most, and it never comes over a form with work or asked words in it, nor over the journal being written: that is finished first.
 // It waits in sessionStorage, so a reload, another app or signing in does not lose it.
@@ -475,7 +516,7 @@ function setWhen(id, to) {
 }
 const onlyThis = id => { const x = tasks().items.find(x => x.id === id); return parse(x?.repeat) && !fits(x.repeat, x.due); };
 // With done in both, the reminder was also made open again.
-const movedTo = (id, was, to) => toast(was.done && was.due === to.due ? 'Marked not done' : to.due ? `Moved to ${inline(dayYear(to.due))}${onlyThis(id) ? ', only this one' : ''}` : `Date removed${parse(was.repeat) ? '. It no longer repeats' : ''}`, () => {
+const movedTo = (id, was, to, kept = '') => toast((was.done && was.due === to.due ? 'Marked not done' : to.due ? `Moved to ${inline(dayYear(to.due))}${onlyThis(id) ? ', only this one' : ''}` : `Date removed${parse(was.repeat) ? '. It no longer repeats' : ''}`) + (kept && `. ${kept}`), () => {
   const now = tasks().items.find(x => x.id === id); if (now && (now.due !== to.due || now.time !== to.time || was.done && now.done)) return 'Not undone. The reminder was changed again';   // a newer edit, here or on another device, wins
   return setWhen(id, was) || (was.done ? 'Marked done' : 'Moved back');
 });
@@ -519,33 +560,36 @@ async function readDialog(b, row = b) {
 const KEYS = [['1', 'Today'], ['2', 'Plan'], ['3', 'Canvas'], ['4', 'Food'], ['5', 'Habits']], MORE = [['N', 'New reminder'], ['E', 'New event'], ['/', 'Find'], ['Cmd+K', 'Find'], [`${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Z`, 'Undo'], ['?', 'This list']];
 const keysDialog = () => show(`<h2 id="dialog-title">Keys</h2><form method="dialog"><div class="hotkeys">${[KEYS, MORE].map(ks => `<ul>${ks.map(([k, what]) => `<li><kbd>${k}</kbd> <span>${what}</span></li>`).join('')}</ul>`).join('')}</div><p class="soft small">1 to 5 and N also work in Food and Habits.</p><div class="act"><button class="go">Close</button></div></form>`);
 /* Find. One list of all that is on this device or loaded, made when it opens and again when new data comes in. Nothing is stored and nothing more is loaded. words() is what a row says beside its title, made only for the rows shown. */
+const diaryOf = (kind, days, go) => days.filter(([d, text]) => /^\d{4}-\d\d-\d\d$/.test(d) && typeof text === 'string' && text.trim()).map(([d, text]) => ({ key: `${kind}-${d}`, diary: true, title: '', sub: text, hand: 'hand', old: true, when: d, words: () => ({ more: kind === 'diary' ? 'Diary' : 'Journal', side: dayYear(d) }), open: () => go(d) }));
 const findable = () => [
   ...(live.canvas?.courses || []).map(c => ({ key: `course-${c.id}`, title: c.name, sub: '', when: '', words: () => ({ side: 'Course' }), open: () => { home = () => {}; location.hash = `#canvas-${c.id}`; } })),
   ...todo().map(x => {
     const on = x.done && x.done !== 'canvas' ? x.done : '';
-    return { key: taskKey(x), title: x.title, sub: x.sub, hand: mine(x), old: !!x.done, when: on || x.day && `${x.day}${x.time && `T${x.time}`}`,
-      words: () => {
+    return { key: taskKey(x), title: x.title, sub: `${x.sub} ${x.note || ''}`, hand: mine(x), old: !!x.done, when: on || x.day && `${x.day}${x.time && `T${x.time}`}`,
+      words: q => {
         const late = !x.done && x.day && lateBy(x.day, x.time), time = !x.done && x.time && clock(`${x.day || today()}T${x.time}`);
-        return { late, more: [x.sub, late && inline(dayYear(x.day)), time].filter(Boolean).join(', '), side: x.done ? `Done${on && ` ${inline(dayYear(on))}`}` : late || (x.day ? dayYear(x.day) : 'No date') };
+        return { late, note: x.note, lost: x.note && unseen(`${x.title} ${x.sub}`, q), more: [x.sub, late && inline(dayYear(x.day)), time].filter(Boolean).join(', '), side: x.done ? `Done${on && ` ${inline(dayYear(on))}`}` : late || (x.day ? dayYear(x.day) : 'No date') };
       },
       open: () => x.kind === 'task' ? taskDialog(x.id) : x.read ? readDialog({ dataset: { id: x.read, title: x.title, url: x.url } }, null) : x.url && window.open(x.url, '_blank', 'noopener') };
   }),
-  ...(live.cal?.events || []).map(e => ({ key: eventKey(e, ''), url: e.url, title: e.title, sub: e.location, old: e.allDay ? lastDay(e) < today() : Date.parse(e.end) <= Date.now(), when: e.allDay ? e.start : local(e.start), words: () => ({ more: [e.allDay ? 'All day' : `${clock(e.start)} to ${clock(e.end)}`, e.location].filter(Boolean).join(', '), side: dayYear(firstDay(e)) }), open: () => eventDialog(e) })),
+  ...(live.cal?.events || []).map(e => ({ key: eventKey(e, ''), url: e.url, title: e.title, sub: placeName(e.location), old: e.allDay ? lastDay(e) < today() : Date.parse(e.end) <= Date.now(), when: e.allDay ? e.start : local(e.start), words: () => ({ more: [e.allDay ? 'All day' : `${clock(e.start)} to ${clock(e.end)}`, placeName(e.location)].filter(Boolean).join(', '), side: dayYear(firstDay(e)) }), open: () => eventDialog(e) })),
+  ...diaryOf('diary', Object.entries(habits()?.days || {}).map(([d, x]) => [d, x?.note]), d => { leaving = true; location.href = `/habits/#diary-${d}`; }),
+  ...Object.keys(localStorage).filter(k => /^los:journal-\d{4}$/.test(k)).flatMap(k => diaryOf('journal', Object.entries(read(k.slice(4)) || {}), d => { writing = d; sync(journalKey(d)); if (tab() === 'journal') return draw(true); home = () => {}; location.hash = '#journal'; })),
 ];
 const finding = () => dlg.open && dlg.querySelector('[data-form=find]');
-const HITS = 30;
+const HITS = 30, DIARY = 10;   // rows at most, and how many of them may be from the diary
 let hits = [], refind;   // refind() looks again after new data, and keeps the row that was chosen
 function findDialog() {
   show(`<form class="finder" data-form="find"><h2 id="dialog-title" class="said">Find</h2><div class="seek"><input name="q" role="combobox" aria-label="Find" aria-autocomplete="list" aria-controls="hits" aria-expanded="false" placeholder="Find" maxlength="100" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" data-do="close">Close</button></div><div class="hits" tabindex="-1"><ul id="hits" role="listbox" aria-label="Found"></ul><p class="soft small"></p></div><p class="said" role="status"></p></form>`);
   const form = dlg.querySelector('form'), { q } = form.elements, [box, said] = [form.querySelector('.hits'), form.lastElementChild], [ul, note] = box.children; let all = findable(), at = 0, was = '', sayT;
   const choose = n => { at = n; [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at)); hits[at] ? q.setAttribute('aria-activedescendant', `hit-${at}`) : q.removeAttribute('aria-activedescendant'); };
   const look = () => {
-    const found = find(all, q.value), n = found.length, asked = q.value.trim(); hits = found.slice(0, HITS);
-    const html = hits.map((h, i) => { const { more, side, late } = h.words(); return `<li class="row plain" id="hit-${i}" role="option" data-do="hit" data-n="${i}"><div><span class="${h.hand || ''}">${marks(h.title, asked).map(([t, on]) => on ? `<b>${esc(t)}</b>` : esc(t)).join('')}</span>${more ? `<small>${esc(more)}</small>` : ''}</div><time class="${late ? 'late' : ''}">${esc(side)}</time></li>`; }).join('');
+    const found = find(all, q.value), n = found.length, asked = q.value.trim(), diary = found.filter(x => x.diary), cut = new Set(diary.slice(DIARY)), list = found.filter(x => !cut.has(x)); hits = list.slice(0, HITS);
+    const html = hits.map((h, i) => { const { more, side, late, note, lost } = h.words(asked); return `<li class="row plain" id="hit-${i}" role="option" data-do="hit" data-n="${i}"><div><span class="${h.hand || ''}">${bold(h.diary ? around(h.sub, asked) : h.title, asked)}</span>${under(more, note, lost)}</div><time class="${late ? 'late' : ''}">${esc(side)}</time></li>`; }).join('');
     if (html !== was) ul.innerHTML = was = html;   // left alone when nothing changed, so a tap on a row is never lost
     ul.hidden = !n; q.setAttribute('aria-expanded', !!n);
     const from = live.cal?.from, missing = [!live.cal && 'your calendar', !live.canvas && 'Canvas'].filter(Boolean).join(' and ');
-    note.textContent = [n > HITS ? `The first ${HITS} of ${n}. Type more to see fewer.` : asked && !n ? `Nothing found for “${asked}”.` : '', `Looks in your reminders, open and done${live.cal ? `, events from ${range(from)}` : ''}${live.canvas ? ', and Canvas work and courses' : ''}.`, missing && `Not in ${missing}, which ${live.calError || live.canvasError ? 'could not be loaded' : 'is still loading'}.`].filter(Boolean).join(' ');
+    note.textContent = [list.length > HITS ? `The first ${HITS} of ${n}. Type more to see fewer.` : cut.size ? `Shows ${DIARY} of ${diary.length} diary entries. Type more to see fewer.` : asked && !n ? `Nothing found for “${asked}”.` : '', `Looks in your reminders, open and done${all.some(x => x.diary) ? ', your diary and journal on this device' : ''}${live.cal ? `, events from ${range(from)}` : ''}${live.canvas ? ', and Canvas work and courses' : ''}.`, missing && `Not in ${missing}, which ${live.calError || live.canvasError ? 'could not be loaded' : 'is still loading'}.`].filter(Boolean).join(' ');
     clearTimeout(sayT); sayT = setTimeout(() => said.textContent = asked ? n ? `${n} found` : 'Nothing found' : '', 900);
   };
   refind = () => {   // an event that got another time is known by its address. In doubt nothing is chosen, so Enter never opens something else
@@ -561,32 +605,52 @@ function findDialog() {
   form.addEventListener('submit', e => { e.preventDefault(); ul.children[at]?.click(); });
   look();
 }
-// Under the times of the form: the first event they overlap. It never stops a save.
+// The form knows how long the event is, and Ends follows Starts by that. What else changes sets a new length. With Ends before Starts there is none: then Starts moves alone, and the length is taken once it is left.
+const measure = form => { const { start, end, allDay } = form.elements; form.long = lengthOf(start.value, end.value, allDay.checked); };
+dlg.addEventListener('input', ({ target: i }) => {
+  if (!i.form?.matches('[data-form=event]')) return; if (i.name === 'end') measure(i.form); if (i.name !== 'start') return;
+  const { end, allDay } = i.form.elements, to = endFor(i.value, i.form.long, allDay.checked); if (to) { end.value = to; end.setCustomValidity(''); bare(); }   // as in put()
+});
+dlg.addEventListener('focusout', ({ target: i }) => { if (i.name === 'start' && !(i.form.long > 0)) measure(i.form); });
+// What is wrong with the dates of a form, in words. A year of six numbers fits in the field, and is no date.
+const NOTE = 2000;   // characters. No maxlength: it would cut a long paste without a word
+const amiss = ({ elements: { start, end, allDay, due, note }, shown }) => {
+  for (const [name, i] of [['Date', due], ['Starts', start], ['Ends', end]]) if (i?.value && !whole(i.value)) return `${name} needs a year of four numbers.`;
+  const size = t => [...(t || '').trim()].length, over = size(note?.value) - Math.max(NOTE, size(shown?.note));   // one that two devices made longer can still be saved
+  if (over > 0) return `Note is ${over.toLocaleString()} ${over === 1 ? 'character' : 'characters'} too long.`;
+  return start && lengthOf(start.value, end.value, allDay.checked) <= 0 ? allDay.checked ? 'Ends cannot be before Starts.' : 'Ends must be after Starts.' : '';
+};
+// Under the times of the form: the first event they overlap, and how long it is. It never stops a save.
 function showClash() {
+  const says = dlg.querySelector('.err'); if (/^(Date|Starts|Ends|Note) /.test(says?.textContent) && !amiss(says.closest('form'))) says.textContent = '';   // put right
   const form = dlg.querySelector('[data-form=event]'); if (!form) return;
-  const { start, end, allDay } = form.elements, line = form.querySelector('.clash'), s = Date.parse(start.value), f = Date.parse(end.value), e = !allDay.checked && clashes(live.cal.events, s, f, editing?.url)[0];
-  const html = e ? `Overlaps <span>${esc(e.title)},</span> <span>${eventTime(e, start.value.slice(0, 10)).replace(/^[AU]/, c => c.toLowerCase())}</span>` : !allDay.checked && s < f && (s < live.cal.span[0] || f > live.cal.span[1]) ? 'Not checked for overlaps' : ''; if (line.was !== html) line.innerHTML = line.was = html;   // read out only when it changes
+  const { start, end, allDay } = form.elements, line = form.querySelector('.clash'), s = Date.parse(start.value), f = Date.parse(end.value), long = lengthOf(start.value, end.value, allDay.checked), timed = !allDay.checked && long > 0, e = timed && clashes(live.cal.events, s, f, editing?.url)[0];
+  const hit = long <= 0 ? `Ends ${long || allDay.checked ? 'before' : 'when'} it starts` : e ? `Overlaps <span>${esc(e.title)},</span> <span>${eventTime(e, start.value.slice(0, 10)).replace(/^[AU]/, c => c.toLowerCase())}</span>` : timed && (s < live.cal.span[0] || f > live.cal.span[1]) ? 'Not checked for overlaps' : '', html = `${hit && `<span>${hit}</span>`}${long > 0 ? `<b>${inWords(long, allDay.checked)}</b>` : ''}`; if (line.was !== html) line.innerHTML = line.was = html;   // read out only when it changes
   for (const b of form.querySelectorAll('[data-do=at]')) { b.setAttribute('aria-pressed', !allDay.checked && b.dataset.at === start.value); b.textContent = `${dayName(b.dataset.at.slice(0, 10))}, ${clock(b.dataset.at).replace(/:00(?=\s[ap])/i, '')}`; }   // named here, because midnight may pass
 }
 dlg.addEventListener('input', showClash);
+const oneLine = s => String(s ?? '').trim().replace(/\s*[\r\n]+\s*/g, ', ');   // a field drops line breaks, and "House" and "12 Hall Street" would run together
+// The meeting and the way to the place, right under the title, where a phone's keyboard never covers them.
+const ways = e => { const to = directions(e?.location), html = `${e?.link ? away(e.link, 'join', `${verb(e.link)} ${service(e.link)}`) : ''}${to ? away(to, 'directions', 'Directions') : ''}`; return html && `<div class="ways">${html}</div>`; };
+dlg.addEventListener('input', ({ target: i }) => { const a = i.name === 'location' && dlg.querySelector('[data-id=directions]'), to = a && directions(i.value); if (a) { a.style.visibility = to ? '' : 'hidden'; if (to) a.href = to; } });   // to the place as typed. Its room stays, so nothing moves
 let editing = null;
 // work: a Canvas item to plan time for, with its title and when it is due.
 function eventDialog(e, b, work) {
   if (!live.cal) return toast(live.calError || 'Your calendar is still loading.');
   editing = e ? { ...e, move: moving.get(e.url) } : null;   // as the form shows it; a move may still be on its way
   const cals = live.cal.calendars, cal = cals.find(c => c.url === e?.calendar);
-  if (e?.repeats) return show(`<h2 id="dialog-title">${esc(e.title)}</h2><form method="dialog"><p>${esc(dayName(firstDay(e)))}, ${e.allDay ? 'all day' : `${clock(e.start)} to ${clock(e.end)}`}</p>${e.location ? `<p>${esc(e.location)}</p>` : ''}<p class="soft small">This event repeats. Change it in Apple Calendar.</p><div class="act"><button class="go">Close</button></div></form>`, b);
+  if (e?.repeats) return show(`<h2 id="dialog-title">${esc(e.title)}</h2><form method="dialog"><p>${esc(dayName(firstDay(e)))}, ${e.allDay ? 'all day' : `${clock(e.start)} to ${clock(e.end)}`}</p>${e.location ? `<p>${esc(e.link ? placeName(e.location) : e.location)}</p>` : ''}${ways(e)}<p class="soft small">This event repeats. Change it in Apple Calendar.</p><div class="act"><button class="go" autofocus>Close</button></div></form>`, b);
   // Asked for: from now until it is due. Loaded: span. What is on in the days between is known only where they meet, and "the next" only from now on.
   const now = Date.now(), [since, until] = live.cal.span, due = work && Date.parse(work.due), free = work && since <= now ? freeTimes(live.cal.events, now, Math.min(due, until)) : [];
   const base = new Date(), day = work ? today() : looking(), soon = day === today(); base.setHours(base.getHours() + 1, 0, 0, 0); if (free.length) base.setTime(free[0]);
   const s = e ? (e.allDay ? `${e.start}T09:00` : local(e.start)) : soon ? local(base) : `${day}T09:00`, f = e ? (e.allDay ? `${lastDay(e)}T10:00` : local(e.end)) : soon ? local(+base + 36e5) : `${day}T10:00`, all = !!e?.allDay, last = localStorage.getItem('los:calendar');
-  show(`<h2 id="dialog-title">${e ? 'Edit event' : 'New event'}</h2><form data-form="event"><label>Name<input name="title" required maxlength="300" value="${esc((e || work)?.title)}"></label>
+  show(`<h2 id="dialog-title">${e ? 'Edit event' : 'New event'}</h2>${ways(e)}<form data-form="event"><label>Name<input name="title" ${work ? '' : 'autofocus'} required maxlength="300" value="${esc(oneLine((e || work)?.title))}"></label>
   <label class="line"><input type="checkbox" name="allDay" ${all ? 'checked' : ''}>All day</label>
   ${work ? `<div class="free" role="group" aria-label="Free times"><p class="soft small">${free.length ? 'Free before it is due' : due <= now ? 'It is past due.' : since <= now && due <= until ? 'No free hour before it is due.' : 'Free times are not known, because not all days until it is due are loaded.'}</p>${free.map((t, i) => `<button type="button" data-do="at" data-at="${local(t)}" ${i ? '' : 'autofocus'}></button>`).join('')}</div>` : ''}
   <label>Starts<input name="start" required type="${all ? 'date' : 'datetime-local'}" value="${all ? s.slice(0, 10) : s}" data-full="${s}"></label><label>Ends<input name="end" required type="${all ? 'date' : 'datetime-local'}" value="${all ? f.slice(0, 10) : f}" data-full="${f}"></label><p class="soft small clash" role="status"></p>
-  <label>Where<input name="location" maxlength="300" value="${esc(e?.location)}"></label>
+  <label>Where<input name="location" maxlength="5000" value="${esc(oneLine(e?.location))}"></label>
   ${e ? `<p class="soft small">In ${esc(cal?.name)}</p>` : `<label>Calendar<select name="calendar">${cals.map(c => `<option value="${esc(c.url)}" ${c.url === last ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`}
-  <p class="err" role="alert"></p><div class="act"><button class="go">Save event</button>${e ? '<button type="button" data-do="remove">Delete</button>' : ''}<button type="button" data-do="close">Cancel</button></div></form>`, b); showClash();
+  <p class="err" role="alert"></p><div class="act"><button class="go">Save event</button>${e ? '<button type="button" data-do="remove">Delete</button>' : ''}<button type="button" data-do="close">Cancel</button></div></form>`, b); measure(dlg.querySelector('form')); showClash();
 }
 let unsaid = null;   // what went wrong behind an open pop-up, where nobody would see it. Not said if that event is then saved or deleted
 const tell = (m, url) => { if (dlg.open) unsaid = { m, url }; else toast(m); };
@@ -594,9 +658,9 @@ dlg.addEventListener('close', () => { if (!dlg.open && unsaid) { toast(unsaid.m)
 let hands = 0; for (const name of ['pointerdown', 'keydown', 'wheel']) addEventListener(name, () => hands++, { capture: true, passive: true });
 // day: where a new event goes. Its row comes with the calendar; Plan goes to it then, unless someone has touched anything since.
 async function send(method, body, done, day) {
-  const sent = navigator.onLine, e = editing, form = dlg.querySelector('form'), here = () => dlg.open && form.isConnected, n = hands, bs = dlg.querySelectorAll('button'); bs.forEach(b => b.disabled = true);
+  const sent = navigator.onLine, e = editing, form = dlg.querySelector('form'), here = () => dlg.open && form.isConnected, n = hands, busy = on => { form.busy = on; dlg.querySelectorAll('button').forEach(b => b.ariaDisabled = on); }; busy(true);   // not disabled, or the focus would fall out of the pop-up
   try { if (e) { await e.move?.job; const { start, end } = e.move?.real || e; Object.assign(body, { url: e.url, was: { title: e.title, location: e.location, start, end } }); } await api('/api/calendar', { ...limit(), method, body: JSON.stringify(body) }); if (unsaid?.url === e?.url) unsaid = null; if (here()) { if (method === 'DELETE') from = null; dlg.close(); } toast(done); loadCalendar().then(() => { if (day && n === hands && !live.calError) picker.show(day); }); }
-  catch (err) { if (!err.status && sent) err.message = 'No answer from iCloud. Check your calendar before you try again: it may be saved.'; if (err.status === 409 || !err.status) loadCalendar(); if (!here()) return tell(`${done.replace('Event', 'Event not')}. ${err.message}`, e?.url); const says = dlg.querySelector('.err'); says.textContent = err.message; reveal(says); bs.forEach(b => b.disabled = false); }   // left with Escape while it was still saving
+  catch (err) { if (!err.status && sent) err.message = 'No answer from iCloud. Check your calendar before you try again: it may be saved.'; if (err.status === 409 || !err.status) loadCalendar(); if (!here()) return tell(`${done.replace('Event', 'Event not')}. ${err.message}`, e?.url); busy(false); fail(err.message); }   // left with Escape while it was still saving
 }
 let stillT; const still = () => { document.body.classList.add('still'); clearTimeout(stillT); stillT = setTimeout(() => document.body.classList.remove('still'), 400); };   // the second tap of a double tap must not land on what is now under the finger
 document.addEventListener('mousedown', e => { if (document.body.matches('.still')) e.preventDefault(); });   // nor take the focus, and with it the keyboard, from what just opened
@@ -611,6 +675,7 @@ const ACTS = {
   find: () => findDialog(),
   hit: (b, e) => { const h = hits[b.dataset.n]; if (e.detail) still(); dlg.close(); h.open(); },   // detail 0 is Enter
   more: (b, e) => { e.preventDefault(); b.parentElement.open = allLater = !allLater; picker.stay(); },   // by hand, so the strip hears of it before it sees the page grow
+  onPlan: (b, e) => { if (e.detail) still(); location.hash = '#plan'; addEventListener('hashchange', () => picker.show(b.dataset.d), { once: true }); },   // after the listener that draws Plan
   when: (b, e) => whenDialog(b, !e.detail),   // detail 0 is a key press
   shut: () => when.close(),
   move: ({ dataset: { id, d } }) => {
@@ -635,15 +700,19 @@ const ACTS = {
   other: b => { when.close(); taskDialog(b.dataset.id); dlg.querySelector('[name=due]').focus(); },
   read: b => readDialog(b),
   plan: (b, e) => { if (e.detail) still(); dlg.close(); eventDialog(null, b, b.dataset); if (dlg.open) reveal(document.activeElement); },
-  at: b => {   // a length under a day stays as it is in the form
-    const { start, end, allDay } = b.form.elements; if (allDay.checked) allDay.click();
-    const long = Date.parse(end.value) - Date.parse(start.value); start.value = b.dataset.at; end.value = local(Date.parse(b.dataset.at) + (long > 0 && long < 864e5 ? long : 36e5));
-    start.setCustomValidity(''); end.setCustomValidity(''); bare(); showClash(); start.form.touched = true;   // as in put()
+  at: b => {   // the length stays as it is in the form. From all day only its hours do
+    const { start, end, allDay } = b.form.elements, all = allDay.checked; if (all) allDay.click();
+    const long = all ? b.form.long % 864e5 : b.form.long; start.value = b.dataset.at; end.value = endFor(b.dataset.at, long > 0 ? long : 36e5);
+    start.setCustomValidity(''); end.setCustomValidity(''); bare(); measure(b.form); showClash(); start.form.touched = true;   // as in put()
   },
   courses: () => { location.hash = '#canvas'; },
+  course: b => {   // replace: the browser's Back then leaves the courses at once, however many were looked at
+    const { courses } = live.canvas, by = +b.dataset.id, n = courses.findIndex(c => c.id === courseId()), to = n >= 0 && courses[n + by]; if (!to) return;   // not what the button says: presses can come faster than the page is drawn
+    turned = { by, id: to.id }; location.replace(`#canvas-${to.id}`);
+  },
   drop: () => {
-    const t = tasks(), id = dlg.querySelector('form').dataset.id, n = t.items.findIndex(x => x.id === id), gone = t.items[n], had = t.stopped?.[id]; dlg.close(); if (!gone) return draw();
-    stop(t, gone, true); t.items.splice(n, 1); const saved = write('tasks', t); draw(); if (!saved) return;   // the toast says why
+    const t = tasks(), id = dlg.querySelector('form').dataset.id, n = t.items.findIndex(x => x.id === id), gone = t.items[n], had = t.stopped?.[id]; if (!gone) { dlg.close(); return draw(); }
+    stop(t, gone, true); t.items.splice(n, 1); if (!write('tasks', t)) return; dlg.close(); draw();   // not saved: the pop-up stays and says why
     toast(!gone.done && parse(gone.repeat) ? 'Reminder deleted. It no longer repeats' : 'Reminder deleted', () => { const t = tasks(); if (had) t.stopped = { ...t.stopped, [id]: had }; else delete t.stopped?.[id]; if (!t.items.some(x => x.id === gone.id)) t.items.splice(n, 0, gone); return write('tasks', t) ? '' : FULL; });
   },
   undo: () => { const m = undo(); if (m !== null) toast(m || 'Reminder restored'); draw(); $('#main').focus({ preventScroll: true }); },
@@ -654,10 +723,11 @@ const ACTS = {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-do]'), chose = isAdding() && b?.dataset.do !== 'add';
   if (chose) setAdding(false);   // a choice, or a tap anywhere else: the rest is inert, so that tap only closes
-  if (b) ACTS[b.dataset.do](b, e);
+  if (e.detail) e.target.closest('.act button')?.focus({ preventScroll: true });   // Safari gives a pressed button no focus, and after a save that fails it must be there
+  if (b && !b.form?.busy) ACTS[b.dataset.do](b, e);
 });
 document.addEventListener('keydown', e => {
-  if (e.repeat && e.key === 'Enter' && e.target.closest('.adds,#when,#dialog,.when,.cols,[data-do=allToday]')) return e.preventDefault();   // one press opens; holding it must not also choose
+  if (e.repeat && e.key === 'Enter' && !e.target.matches('textarea') && e.target.closest('.adds,#when,#dialog,.when,.cols,[data-do=allToday]')) return e.preventDefault();   // one press opens; holding it must not also choose
   if (!isAdding()) return;
   if (/^(Arrow|Page|Home|End)/.test(e.key) && !e.altKey && !e.metaKey) e.preventDefault();   // these scroll
   if (e.key === 'Escape') setAdding(false);
@@ -673,19 +743,20 @@ matchMedia('(min-width:600px)').addEventListener('change', () => { if (isAdding(
 document.addEventListener('submit', e => {
   const f = e.target, v = Object.fromEntries(new FormData(f));
   if (f.dataset.form === 'task') {
-    e.preventDefault(); const t = tasks(), says = { title: (f.saves?.typed === v.title ? f.saves.title : v.title).trim(), due: v.due || (v.time ? today() : ''), time: v.time, ...f.elements.repeat && { repeat: v.repeat } }; if (!says.title) return;
+    e.preventDefault(); const no = amiss(f); if (no) return fail(no); const t = tasks(), says = { title: (f.saves?.typed === v.title ? f.saves.title : v.title).trim(), due: v.due || (v.time ? today() : ''), time: v.time, note: f.elements.note.value.trim(), ...f.elements.repeat && { repeat: v.repeat } }; if (!says.title) return;
     let old = t.items.find(x => x.id === f.dataset.id); const reopened = old?.done && f.elements.done && !v.done, was = old && { due: old.due || '', time: old.time || '', ...reopened && { done: old.done } }; if (reopened) old = reopen(t, old);
     const id = old?.id || f.dataset.id || crypto.randomUUID();
     if (old?.done) delete says.repeat;
-    const row = edited(old || {}, old ? f.shown : {}, says), moved = old && was.due !== row.due;
+    const row = edited(old || {}, old ? f.shown : {}, says), moved = old && was.due !== row.due, kept = !old || !row.note || row.note === says.note ? '' : !says.note ? 'The note had changed elsewhere, so it is kept' : row.note !== old.note ? 'The note had changed elsewhere, so both texts are kept' : '';
     if ('repeat' in row) {
       const p = parse(row.repeat), had = parse(old?.repeat); if (old && old.repeat !== row.repeat) was.repeat = old.repeat;
       if (had && !p) stop(t, old); else if (!old || p && (p.kind !== had?.kind || p.slot !== had.slot)) start(t, { id });
     }
     old ? Object.assign(old, row) : t.items.push({ id, ...row, done: v.done || '' });   // done: it was deleted elsewhere while its form was open
+    if (!write('tasks', t)) return;   // the pop-up stays and says why
     if (moved) $(`#main .when[data-id="${CSS.escape(id)}"]`)?.classList.add('fresh');   // it fades in at its new place, as in setWhen; gliding, it would seem in view already
-    const saved = write('tasks', t); dlg.close(); draw(); if (!saved) return;   // it could not be saved, and the toast says so
-    const far = $(`#main .later [data-key="task-${CSS.escape(id)}"]`); if (moved || reopened) movedTo(id, was, row); if (old && !(moved && far)) return;
+    dlg.close(); draw();
+    const far = $(`#main .later [data-key="task-${CSS.escape(id)}"]`); if (moved || reopened) movedTo(id, was, row, kept); else if (kept) toast(kept); if (old && !(moved && far)) return;
     if (far) {
       if (!old) toast(`Added to ${inline(dayYear(row.due))}`); const box = far.closest('details'); if (box) box.open = allLater = true; picker.stay();
       return intoView(far);
@@ -693,9 +764,11 @@ document.addEventListener('submit', e => {
     if (f.saves || tab() !== 'today' || row.due !== today()) toast(row.due ? `Added to ${inline(dayYear(row.due))}` : 'Added with no date');
     picker.show(row.due);
   } else if (f.dataset.form === 'event') {
-    e.preventDefault(); const allDay = !!v.allDay, body = { title: v.title, location: v.location, allDay, start: allDay ? v.start : new Date(v.start).toISOString(), end: allDay ? plus(v.end, 1) : new Date(v.end).toISOString() };
+    e.preventDefault(); if (f.busy) return; const no = amiss(f); if (no) return fail(no); const allDay = !!v.allDay, body = { title: v.title, location: v.location, allDay, start: allDay ? v.start : new Date(v.start).toISOString(), end: allDay ? plus(v.end, 1) : new Date(v.end).toISOString() };
+    for (const k of ['title', 'location']) if (editing && v[k] === oneLine(editing[k])) body[k] = editing[k];   // not touched: as the calendar has it, line breaks and all
     if (editing) return send('PUT', body, 'Event saved');
-    localStorage.setItem('los:calendar', v.calendar); send('POST', { ...body, calendar: v.calendar }, `Event added to ${inline(dayName(v.start.slice(0, 10)))}`, v.start.slice(0, 10));
+    try { localStorage.setItem('los:calendar', v.calendar); } catch {}   // full: only the next form does not know it
+    send('POST', { ...body, calendar: v.calendar }, `Event added to ${inline(dayName(v.start.slice(0, 10)))}`, v.start.slice(0, 10));
   }
 });
 const doneOf = ({ tick, id }) => { const t = tasks(); return tick === 'canvas' ? t.canvasDone[id] : t.items.find(x => x.id === id)?.done; };
@@ -719,12 +792,16 @@ function tickGoal({ id, d }, on) {
   const s = habits(), was = structuredClone(s?.days[d]), had = !!was?.done[id], name = TASK[id](d)[0], said = on => `${name}: marked ${on ? 'done' : 'not done'}`, isOn = () => !!habits()?.days[d]?.done[id];
   if (d !== today()) return toast('It is a new day, so nothing was saved. Open Habits to settle yesterday');
   if (!s || !canTick(s, d)) return toast('Habits has changed, so nothing was saved. Open it to see today');
-  setGoal(s, d, id, on); const { water } = s.days[d]; write('habits', s); if (isOn() !== on) return;   // not saved, and the toast says so
+  const food = id === 'water' && read('food'), ml = () => food.days?.[d]?.waterMl || 0; if (food) pour(food, s, d);   // what was still apart first, so that Undo takes back this tick alone
+  const drunk = food && ml(), cups = structuredClone(s.days[d]) ?? {}; setGoal(s, d, id, on); const both = food && pour(food, s, d, { was: cups, tick: on });
+  const { water } = s.days[d]; write('habits', s); if (isOn() !== on) return;   // not saved, and the toast says so
+  if (both) write('food', food); const added = both && ml() - drunk;
   // What counts the goals follows at once; the rows wait for draw().
   for (const [at, html] of [['.pairs [href="/habits/"]', habitsTile], ['.week', week], ['.progress', progress]]) if ($(at) && !(html === week && slide.held)) $(at).outerHTML = html();   // under a finger the week waits for draw() too
   toast(said(on), () => {   // it names the goal: the message stays up while other boxes are ticked
     const s = habits(), now = s?.days[d]; if (!now || !!now.done[id] !== on || id === 'water' && now.water !== water) return 'Not undone. It was changed again in Habits';
-    putBack(s, d, id, was); write('habits', s); return isOn() === had ? said(had) : FULL;   // the litres come back too
+    const food = added && read('food'), both = food && pour(food, s, d, on ? { tick: false } : { tick: true, ml: -added });   // water above 3 litres comes back as well
+    if (!both) putBack(s, d, id, was); write('habits', s); if (both && isOn() === had) write('food', food); return isOn() === had ? said(had) : FULL;   // the litres come back too
   });
 }
 const free = () => { if (owed && !drawT) drawT = setTimeout(draw, 60); };   // after the click that follows a tap, or the row would be gone before it
@@ -760,7 +837,7 @@ document.addEventListener('change', e => {
     clearTimeout(drawT); drawT = setTimeout(draw, calm() ? 0 : 450);
   } else if (el.name === 'allDay') for (const i of dlg.querySelectorAll('[name=start],[name=end]')) {
     const full = i.type === 'date' ? `${i.value || i.dataset.full.slice(0, 10)}T${i.dataset.full.slice(11)}` : i.value || i.dataset.full; i.dataset.full = full;
-    i.value = ''; i.type = el.checked ? 'date' : 'datetime-local'; i.value = el.checked ? full.slice(0, 10) : full; i.setCustomValidity(''); bare(); showClash();   // as in put()
+    i.value = ''; i.type = el.checked ? 'date' : 'datetime-local'; i.value = el.checked ? full.slice(0, 10) : full; i.setCustomValidity(''); bare(); measure(el.form); showClash();   // as in put()
   }
 });
 document.addEventListener('input', e => {
@@ -771,8 +848,14 @@ document.addEventListener('input', e => {
 // The press that ended the writing must first reach its button.
 const written = () => setTimeout(() => { if (document.querySelector(':active')) return written(); draw(); openAsked(); }, 100);
 document.addEventListener('focusout', e => { if (e.target.id === 'entry') written(); });
+// Water from another device, once both texts have been checked (apps/habits/water.js).
+function joinWater() {
+  const s = !document.hidden && LifeOS.fresh('food') && LifeOS.fresh('habits') && habits(), food = s && read('food'), both = food && pour(food, s, today()); if (!both) return false;
+  try { for (const [key, v] of [['habits', s], ['food', food]]) if (both[key]) { localStorage.setItem(storeOf(key), JSON.stringify(v)); changed(key); } } catch { return false; }   // full: nobody pressed anything, so nothing is said. Each of the two holds every drink, so it is joined later
+  return both.habits || both.food;
+}
 addEventListener('lifeos:synced', e => {
-  if (!e.detail.changed) return;
+  if (!joinWater() && !e.detail.changed) return;
   const box = $('#entry');
   if (box && document.activeElement === box) {   // text from another device arrived while typing: show it, keep the cursor
     const v = read(journalKey(writing))?.[writing] ?? '', p = box.selectionStart;
@@ -780,7 +863,12 @@ addEventListener('lifeos:synced', e => {
   } else draw();
 });
 addEventListener('storage', e => { if (e.key === storeOf('habits')) draw(); });   // ticked in Habits in another window
-addEventListener('hashchange', () => { newAsked(); if (inEntry() && tab() === 'journal') return openAsked(); if (isAdding()) adding(false); if (tab() !== 'plan' && planFrom !== today()) { planFrom = today(); loadCalendar(); } draw(true); loadCourse(); openAsked(); });
+let turned;   // the arrow that was pressed and the course it leads to: it keeps the focus, so it can be pressed again
+let listY = 0;   // where Canvas was scrolled to when a course was opened
+addEventListener('hashchange', e => { const was = e.oldURL.match(/#canvas(?:-([\d~]+))?$/); if (was && !was[1]) listY = scrollY; newAsked(); if (inEntry() && tab() === 'journal') return openAsked(); if (isAdding()) adding(false); if (tab() !== 'plan' && planFrom !== today()) { planFrom = today(); loadCalendar(); } loadCourse(); draw(true);   // in this order, or the course before is still there
+  if (turned && turned.id === courseId()) $(`[data-do=course][data-id="${turned.by}"]`)?.focus({ preventScroll: true }); else turned = undefined;
+  if (was?.[1] && location.hash === '#canvas') { scrollTo(0, listY); const a = $(`#main [data-id="course-${was[1]}"]`); if (a) { a.focus({ preventScroll: true }); a.scrollIntoView({ block: 'nearest' }); } }   // back to the course it came from
+  openAsked(); });
 setInterval(() => { showClash(); if (!document.hidden && !dlg.open && !when.open && tab() === 'today') draw(); }, 60e3);   // moves the time line
 const load = () => { loadCalendar(); loadCanvas(); loadCourse(); loadWeather(); };
 let day = today();

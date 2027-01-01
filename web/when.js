@@ -11,6 +11,20 @@ export function onDay({ allDay, start, end }, day) {
   if (allDay) return { start: day, end: new Date(Date.parse(day) + long).toISOString().slice(0, 10) };
   s.setFullYear(y, m - 1, d); return { start: s.toISOString(), end: new Date(+s + long).toISOString() };
 }
+// How long the event form says it lasts: whole days for all day, or milliseconds. 0 or less ends before it starts, and nothing is known (NaN) while a date is half typed: years pass through 0002, 0020 and 0202.
+export const whole = v => /^[1-9]\d{3}-/.test(v);
+export const lengthOf = (start, end, allDay) => !whole(start) || !whole(end) ? NaN : allDay ? Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1 : Date.parse(end) - Date.parse(start);
+// Ends for a new start, as its field takes it, or '' if nothing should move. The length is real time. In autumn an hour comes twice and a field can only mean the first: an end in the second goes by the clock instead, an hour later.
+export function endFor(start, long, allDay) {
+  if (!whole(start) || !(long > 0)) return '';
+  const d = new Date(Date.parse(start) + (allDay ? (long - 1) * 864e5 : long)), text = t => new Date(t).toISOString().slice(0, 16); if (allDay) return text(d).slice(0, 10);
+  const to = text(d - d.getTimezoneOffset() * 6e4); return Date.parse(to) < Math.floor(d / 6e4) * 6e4 ? text(Date.parse(`${start}Z`) + long) : to;
+}
+// "1 hr 30 min"
+export function inWords(long, allDay) {
+  const m = allDay ? long * 1440 : Math.round(long / 6e4), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return [d && `${d} ${d === 1 ? 'day' : 'days'}`, h && `${h} hr`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ');
+}
 // The time a reminder keeps when it moves to today: none if it has passed, or it would be overdue again at once.
 export const keepTime = (time, now) => time > now ? time : '';
 // Gives each reminder its new date and time, but only if it still has the old ones. Says how many.

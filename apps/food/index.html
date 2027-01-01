@@ -938,10 +938,11 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       <div class="ios-card p-5">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-extrabold text-gray-900">Deficit trend</h3>
-          
+          <button data-open-day class="ds-pill" style="visibility:hidden">Open day</button>
         </div>
+        <p class="tr-read"><span></span><b></b></p>
         <div class="relative h-56 w-full">
-          <canvas id="chartDeficitTrend"></canvas>
+          <canvas id="chartDeficitTrend" tabindex="0" role="slider" aria-label="Deficit trend, by day"></canvas>
         </div>
       </div>
 
@@ -950,18 +951,22 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
         <div class="ios-card p-5">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-base font-extrabold text-gray-900">Eaten and target</h3>
+            <button data-open-day class="ds-pill" style="visibility:hidden">Open day</button>
           </div>
+          <p class="tr-read"><span></span><b></b></p>
           <div class="relative h-64 w-full">
-            <canvas id="chartCaloriesTrend"></canvas>
+            <canvas id="chartCaloriesTrend" tabindex="0" role="slider" aria-label="Eaten and target, by day"></canvas>
           </div>
         </div>
 
         <div class="ios-card p-5">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-base font-extrabold text-gray-900">Macros</h3>
+            <button data-open-day class="ds-pill" style="visibility:hidden">Open day</button>
           </div>
+          <p class="tr-read"><span></span><b></b></p>
           <div class="relative h-64 w-full">
-            <canvas id="chartMacrosTrend"></canvas>
+            <canvas id="chartMacrosTrend" tabindex="0" role="slider" aria-label="Macros, by day"></canvas>
           </div>
         </div>
       </div>
@@ -982,8 +987,15 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
             </button>
           </div>
         </div>
-        <div id="weightHistoryPills" tabindex="0" role="group" aria-label="Weight history" class="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-          <!-- Populated dynamically by renderTrendsTab() -->
+        <p id="weightEmpty" class="text-base text-gray-900"></p>
+        <div id="weightChartBox">
+          <div class="flex items-start justify-between gap-3">
+            <p class="tr-read"><span></span><b></b></p>
+            <button data-open-day class="ds-pill" style="visibility:hidden">Open day</button>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="chartWeightTrend" tabindex="0" role="slider" aria-label="Body weight, by day"></canvas>
+          </div>
         </div>
       </div>
 
@@ -999,14 +1011,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
 
       <!-- Targets & Goals Card (Moved into Settings) -->
       <div class="ios-card p-5 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-gray-100">
-          <div>
-            <h2 class="text-lg font-extrabold text-gray-900">Targets</h2>
-          </div>
-          <button id="btnSaveAllGoals" onclick="saveGoalsFromForm()" class="ds-btn">
-            Save all targets
-          </button>
-        </div>
+        <h2 class="text-lg font-extrabold text-gray-900">Targets</h2>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="ds-panel ds-bg-calories ds-goal">
@@ -1045,15 +1050,17 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
           </div>
           <div class="ds-panel ds-bg-carbs ds-goal">
             <label for="goalCarbsG" class="ds-goal-label">Carbohydrate target (g)</label>
-            <input id="goalCarbsG" type="number" min="0" max="1000" value="250" oninput="previewDeficitAndMacros()" class="ds-field" />
+            <input id="goalCarbsG" type="number" min="1" max="1000" value="250" oninput="previewDeficitAndMacros()" class="ds-field" />
           </div>
           <div class="ds-panel ds-bg-fat ds-goal">
             <label for="goalFatG" class="ds-goal-label">Dietary fat target (g)</label>
             <input id="goalFatG" type="number" min="15" max="300" value="67" oninput="previewDeficitAndMacros()" class="ds-field" />
           </div>
           <div class="ds-panel ds-bg-water ds-goal">
-            <label for="goalWaterMl" class="ds-goal-label">Water target (mL)</label>
+            <label for="goalWaterMl" id="goalWaterLabel" class="ds-goal-label">Water target (mL)</label>
             <input id="goalWaterMl" type="number" min="500" max="10000" step="100" value="2500" class="ds-field" />
+            <p id="waterShared" hidden>3 L, from Habits</p>
+            <label class="water-share" hidden><input id="waterShare" type="checkbox" onchange="setWaterShare(this.checked)" /><span>Share water with Habits</span></label>
           </div>
         </div>
 
@@ -1083,12 +1090,9 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
 
         <!-- Micronutrient Target Inputs -->
         <div class="pt-4 border-t border-gray-100">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h3 class="text-base font-extrabold text-gray-900">Micronutrient daily targets</h3>
-              
-            </div>
-            <button id="btnResetFDADVs" onclick="resetMicroGoalsToFDA()" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h3 class="flex-1 text-base font-extrabold text-gray-900">Micronutrient daily targets</h3>
+            <button id="btnResetFDADVs" onclick="resetMicroGoalsToFDA()" class="flex-none px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition">
               Reset to FDA
             </button>
           </div>
@@ -1134,6 +1138,8 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
           <input id="inputImportJson" type="file" accept="application/json" onchange="importUserDataJson(event)" class="hidden" />
         </div>
       </div>
+
+      <div id="settingsBar"><div><p role="status"></p><button type="button" id="btnSettingsUndo" class="ds-btn" hidden>Undo</button><button type="button" id="btnSettingsSave" class="ds-btn" hidden>Save</button></div></div>
 
     </section>
 
@@ -2356,7 +2362,10 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
     const STORAGE_KEY = 'nomsflow_v2_au_state';
 
     let currentTab = 'today';
-    let drawnSettings = {}; // what renderAll last put in each Settings field, by id
+    let drawnSettings = {}; // what is saved for each Settings field, by id
+    let unsaved = readUnsaved(); // what was typed there and not saved yet, by id, kept for the visit: an iPhone never asks before it leaves a page
+    let storedText = null; // what this page last read or wrote
+    let unreadable = false; // what is stored could not be read: water from Habits must not replace it
     let currentTrendDays = 7;
     let currentMicroFilter = 'all';
     let currentDbRegionFilter = 'all';
@@ -2366,6 +2375,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
     let deficitChartInstance = null;
     let caloriesChartInstance = null;
     let macrosChartInstance = null;
+    let weightChartInstance = null;
 
     // Default state
     let appState = {
@@ -2482,7 +2492,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
 
     function loadStateFromStorage() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = storedText = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
@@ -2503,8 +2513,10 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
             });
           }
         }
+        unreadable = false;
       } catch (e) {
         // Fallback to in-memory state
+        unreadable = true;
       }
 
       // Remove saved credentials from this device
@@ -2568,7 +2580,10 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       try {
         // Rendering a date creates its record; don't store the empty ones, or browsing dates fills storage
         const days = Object.fromEntries(Object.entries(appState.days || {}).filter(([, d]) => !isEmptyDay(d)));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, appState, { days })));
+        const text = JSON.stringify(Object.assign({}, appState, { days }));
+        localStorage.setItem(STORAGE_KEY, text);
+        storedText = text;
+        unreadable = false;
         if (window.LifeOS) LifeOS.changed('food');
         return true;
       } catch (e) {
@@ -2830,10 +2845,6 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
     }
 
     // ==================== RENDER FUNCTIONS ====================
-    function settingsFields() {
-      return [...document.querySelectorAll('#tab-setup :is(input:not([type=file],[type=checkbox]), select, textarea)[id]')];
-    }
-
     function renderAll() {
       document.getElementById('currentDateLabel').textContent = formatDisplayDate(selectedDateStr);
       document.getElementById('weightDateLabel').textContent = formatDisplayDate(selectedDateStr);
@@ -2846,7 +2857,6 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       renderMicrosTab();
       renderGoalsFormValues();
       renderApiKeyInputs();
-      drawnSettings = Object.fromEntries(settingsFields().map(el => [el.id, el.value]));
       if (currentTab === 'trends') {
         renderTrendsTab();
       }
@@ -2877,11 +2887,17 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       const rec = (appState.days || {})[dateStr];
       if (!rec || !rec.entries || rec.entries.length === 0) return null;
       const st = calculateDayTotals(dateStr);
-      const waterTarget = Math.max(500, Math.round(Number(appState.goals.waterMl) || 2500));
+      const waterTarget = waterTargetOf(dateStr);
       const waterConsumed = Math.max(0, Math.round(Number(rec.waterMl) || 0));
       const metCalTarget = st.cal <= st.dynamicGoal;
       const metWaterTarget = waterConsumed >= waterTarget;
       return (metCalTarget && metWaterTarget) ? true : false;
+    }
+
+    // A day whose water was joined with Habits (apps/habits/water.js) has the 3 litres of Habits as its target, for good. Every other day has Food's own.
+    function waterTargetOf(dateStr) {
+      const rec = appState.days[dateStr], joined = dateStr < getTodayIso() ? rec?.waterWas !== undefined && !rec.waterOff : window.sharesWater?.();
+      return joined ? 3000 : Math.max(500, Math.round(Number(appState.goals.waterMl) || 2500));
     }
 
     function renderDeficitStreak() {
@@ -2898,7 +2914,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
         function renderWaterCard() {
       const rec = getDayRecord(selectedDateStr);
       const consumed = Math.max(0, Math.round(Number(rec.waterMl) || 0));
-      const target = Math.max(500, Math.round(Number(appState.goals.waterMl) || 2500));
+      const target = waterTargetOf(selectedDateStr);
       const cEl = document.getElementById('waterConsumedVal');
       const tEl = document.getElementById('waterTargetVal');
       const bEl = document.getElementById('waterProgressBar');
@@ -2913,17 +2929,24 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       waterSheet.showModal();
     }
 
+    // ml below 0 is taken off. Today's water is Habits' water too, while the two share it.
+    function changeWater(dateStr, ml) {
+      if (dateStr !== getTodayIso() || !window.shareWater?.({ ml })) {
+        const rec = getDayRecord(dateStr);
+        rec.waterMl = Math.max(0, (Number(rec.waterMl) || 0) + ml);
+        saveStateToStorage();
+      }
+      renderWaterCard();
+      renderDeficitStreak();
+    }
+
     // After adding, the +250 button is an outlined Undo for 2.5 s
     let waterUndoTimer = null;
     function addWaterMl(amount) {
       amount = Math.min(5000, Math.round(Number(amount)));
       if (!(amount > 0)) return;
       const dateStr = selectedDateStr;
-      const rec = getDayRecord(dateStr);
-      rec.waterMl = Math.max(0, (Number(rec.waterMl) || 0) + Math.round(amount));
-      saveStateToStorage();
-      renderWaterCard();
-      renderDeficitStreak();
+      changeWater(dateStr, amount);
       const btn = document.getElementById('waterAddBtn');
       if (!btn) return;
       const revert = () => {
@@ -2938,12 +2961,8 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       btn.textContent = 'Undo';
       btn.setAttribute('aria-label', `Undo adding ${Math.round(amount)} mL`);
       btn.onclick = () => {
-        const r = getDayRecord(dateStr);
         // Subtract only this tap's amount so changes made during the undo window survive
-        r.waterMl = Math.max(0, (Number(r.waterMl) || 0) - Math.round(amount));
-        saveStateToStorage();
-        renderWaterCard();
-        renderDeficitStreak();
+        changeWater(dateStr, -amount);
         revert();
       };
       waterUndoTimer = setTimeout(revert, 2500);
@@ -3680,6 +3699,128 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       };
     }
 
+    // ---- Reading one day in the charts ----
+    let trendDays = [], markedDay = '', dayPinned = false; // pinned: chosen by a tap, a click or the keys, so a passing mouse leaves it alone
+    let openedFrom = null; // a day opened from Trends, and the day Trends was on: going back shows the same window again
+
+    // What each chart says about a day. Nothing logged is not zero.
+    function trendWords(r) {
+      const n = v => Math.round(v).toLocaleString(), off = Math.round(r.cal - r.adaptive), side = off > 0 ? 'over' : 'under', none = 'Nothing logged';
+      return {
+        chartDeficitTrend: !r.hasFood ? none : off ? `${n(Math.abs(off))} kcal ${side} target` : 'On target',
+        chartCaloriesTrend: !r.hasFood ? none : `${n(r.cal)} of ${n(r.adaptive)} kcal, ${off ? `${n(Math.abs(off))} ${side}` : 'on target'}`,
+        chartMacrosTrend: !r.hasFood ? none : `Protein ${n(r.protein)} g, carbs ${n(r.carbs)} g, fat ${n(r.fat)} g`,
+        chartWeightTrend: r.weight ? `${r.weight} kg` : 'No weight logged'
+      };
+    }
+
+    // Drawn by the charts themselves, so it stays right after a resize or a redraw.
+    const dayLine = { id: 'dayLine', afterDatasetsDraw({ ctx, chartArea: a, scales }) {
+      const i = trendDays.findIndex(t => t.d === markedDay);
+      if (i < 0) return;
+      ctx.fillStyle = cssVar('--text');
+      ctx.fillRect(Math.round(scales.x.getPixelForValue(i)) - 1, a.top, 2, a.bottom - a.top);
+    } };
+
+    // One day in all charts. With none marked, the words are about the last day shown.
+    function markDay(d, pinned) {
+      const at = trendDays.findIndex(t => t.d === d), i = at < 0 ? trendDays.length - 1 : at, day = formatDisplayDate(trendDays[i].d).replace(',', '');
+      markedDay = at < 0 ? '' : d;
+      dayPinned = at >= 0 && pinned;
+      [deficitChartInstance, caloriesChartInstance, macrosChartInstance, weightChartInstance].forEach(chart => {
+        const c = chart.canvas, card = c.closest('.ios-card'), words = trendDays[i].words[c.id], open = card.querySelector('[data-open-day]');
+        card.querySelector('.tr-read span').textContent = day;
+        card.querySelector('.tr-read b').textContent = words;
+        Object.entries({ valuemin: 1, valuemax: trendDays.length, valuenow: i + 1, valuetext: `${day}: ${words}` }).forEach(([k, v]) => c.setAttribute('aria-' + k, v));
+        if (!dayPinned && document.activeElement === open) c.focus({ preventScroll: true });
+        open.style.visibility = dayPinned ? '' : 'hidden'; // not on hover: on its way to the button a mouse would pass other days
+        chart.draw();
+      });
+    }
+
+    // Each chart keeps the height of its longest words in this window, so nothing moves under a finger.
+    function fitWords() {
+      document.querySelectorAll('#tab-trends .tr-read').forEach(p => {
+        if (!p.offsetWidth) return;
+        const id = p.closest('.ios-card').querySelector('canvas').id, ghost = document.createElement('div');
+        ghost.style.cssText = `position:absolute;visibility:hidden;width:${p.getBoundingClientRect().width}px`;
+        ghost.innerHTML = trendDays.map(t => `<p class="tr-read"><span>${formatDisplayDate(t.d).replace(',', '')}</span><b>${t.words[id]}</b></p>`).join('');
+        p.after(ghost);
+        p.style.minHeight = Math.max(...[...ghost.children].map(g => g.getBoundingClientRect().height)) + 'px';
+        ghost.remove();
+      });
+    }
+    const wordsRoom = new ResizeObserver(() => requestAnimationFrame(fitWords)); // another width, larger text, or the font that arrives
+    document.querySelectorAll('#tab-trends .tr-read, #tab-trends h3').forEach(el => wordsRoom.observe(el));
+
+    // A finger, a mouse or the keys on a chart. A finger has to go sideways first, in doubt the page scrolls (as on Plan, strip.js).
+    (() => {
+      const tab = document.getElementById('tab-trends');
+      let held = null, scrolled = -1e9;
+      const dayAt = (canvas, x) => trendDays[Math.max(0, Math.min(trendDays.length - 1, Chart.getChart(canvas).scales.x.getValueForPixel(x - canvas.getBoundingClientRect().left)))].d;
+      const plot = e => { const c = e.target.closest?.('canvas'); return c && tab.contains(c) && e.clientY - c.getBoundingClientRect().top <= Chart.getChart(c).scales.x.bottom ? c : null; }; // below that is the legend
+      const cancel = () => { const h = held; held = null; if (h?.on) markDay(...h.was); };
+
+      document.addEventListener('pointerdown', e => {
+        if (held) return cancel(); // a second finger
+        if (!trendDays.length || tab.classList.contains('hidden') || !e.isPrimary || e.button) return;
+        const canvas = plot(e);
+        if (!canvas && e.target.closest('#tab-trends canvas,.tr-read,[data-open-day],[id^=btnTrendRange]')) return;
+        held = { id: e.pointerId, canvas, x: e.clientX, y: e.clientY, was: [markedDay, dayPinned], stops: e.pointerType !== 'mouse' && performance.now() - scrolled < 60 };
+        if (canvas) canvas.setPointerCapture(e.pointerId);
+      });
+      document.addEventListener('pointermove', e => {
+        const mouse = e.pointerType === 'mouse', h = held;
+        if (!h) {
+          if (!mouse || dayPinned || tab.classList.contains('hidden') || !trendDays.length) return;
+          const canvas = plot(e), d = canvas ? dayAt(canvas, e.clientX) : '';
+          if (d !== markedDay) markDay(d, false);
+          return;
+        }
+        if (e.pointerId !== h.id) return;
+        if (!h.on) {
+          const dx = Math.abs(e.clientX - h.x), dy = Math.abs(e.clientY - h.y);
+          if (Math.hypot(dx, dy) < (mouse ? 3 : 8)) return;
+          if (!h.canvas || !mouse && (dx <= dy || h.x < 24)) return cancel(); // scrolling, or going back from the edge on an iPhone
+          h.on = true;
+        }
+        const d = dayAt(h.canvas, e.clientX);
+        if (d !== markedDay || !dayPinned) markDay(d, true);
+      });
+      document.addEventListener('touchmove', e => { if (held?.on && e.cancelable) e.preventDefault(); }, { passive: false });
+      document.addEventListener('pointerup', e => {
+        const h = held;
+        if (e.pointerId !== h?.id) return;
+        held = null;
+        if (!h.on && h.stops) return; // this touch only stopped a page that was still rolling
+        if (!h.canvas) { if (markedDay) markDay(''); return; } // a tap elsewhere
+        if (!h.on) markDay(dayAt(h.canvas, e.clientX), true);
+        h.canvas.focus({ preventScroll: true }); // by hand, so the arrow keys work after a click in Safari too
+      });
+      document.addEventListener('pointercancel', e => { if (e.pointerId === held?.id) cancel(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+      window.addEventListener('pagehide', cancel);
+      window.addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true });
+      document.addEventListener('keydown', e => {
+        if (tab.classList.contains('hidden')) return;
+        if (e.key === 'Escape') { if (held?.on) cancel(); else if (markedDay) markDay(''); return; }
+        const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 7, PageDown: -7, Home: -99, End: 99 }[e.key];
+        if (!step || e.altKey || e.ctrlKey || e.metaKey || !e.target.matches('#tab-trends canvas')) return;
+        e.preventDefault();
+        if (!held) markDay(trendDays[Math.max(0, Math.min(trendDays.length - 1, e.target.getAttribute('aria-valuenow') - 1 + step))].d, true);
+      });
+      tab.addEventListener('click', e => {
+        if (!e.target.closest('[data-open-day]') || !markedDay) return;
+        openedFrom = { day: markedDay, end: selectedDateStr === getTodayIso() ? '' : selectedDateStr };
+        selectedDateStr = markedDay;
+        markDay('');
+        switchTab('today');
+        renderAll();
+        window.scrollTo(0, 0);
+        document.getElementById('foodTabToday').focus({ preventScroll: true });
+      });
+    })();
+
     function renderTrendsTab() {
       const windowStart = addDaysIso(selectedDateStr, -(currentTrendDays - 1));
       const dates = [];
@@ -3704,7 +3845,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
         const r = (appState.days || {})[d];
         const hasFood = !!(r && r.entries && r.entries.length > 0);
         const active = !!(r && (hasFood || (r.burned > 0) || (r.waterMl > 0) || (r.weight !== null && r.weight !== undefined)));
-        rows.push({ hasFood, active, cal: st.cal, protein: st.protein, burned: st.burnedRaw, adaptive: st.dynamicGoal });
+        rows.push({ hasFood, active, cal: st.cal, protein: st.protein, carbs: st.carbs, fat: st.fat, weight: r?.weight || null, burned: st.burnedRaw, adaptive: st.dynamicGoal });
         intakeSeries.push(st.cal);
         dynamicGoalSeries.push(st.dynamicGoal);
         pSeries.push(st.protein);
@@ -3730,28 +3871,20 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       document.getElementById('trendCharts').classList.toggle('hidden', noFood);
       document.getElementById('topFoodsListContainer').closest('.ios-card').classList.toggle('hidden', noFood);
 
-      // Render weight history pills
-      const weightPills = dates.map(d => {
-        const rec = getDayRecord(d);
-        const wText = rec.weight ? `${rec.weight} kg` : '—';
-        return `
-          <div class="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200/70 shrink-0">
-            <div class="text-[10px] font-semibold text-gray-500">${formatDisplayDate(d)}</div>
-            <div class="text-xs font-extrabold text-gray-900">${wText}</div>
-          </div>
-        `;
-      }).join('');
-      document.getElementById('weightHistoryPills').innerHTML = weightPills;
-
       Chart.defaults.font.family = cssVar('--font');
       Chart.defaults.font.size = 14;
       Chart.defaults.color = getComputedStyle(document.querySelector('main')).getPropertyValue('--ds-muted').trim();
+      // The line and the words of markDay() stand in for the tooltip. Only a click is left to the charts, for their legends.
+      Object.assign(Chart.defaults, { events: ['click'], hover: { mode: null } });
+      Chart.defaults.plugins.tooltip.enabled = false;
+      if (matchMedia('(prefers-reduced-motion:reduce)').matches) Chart.defaults.animation = false;
       Object.assign(Chart.defaults.scales.category.ticks, { autoSkipPadding: 14, maxRotation: 0 });
       // Chart 0 (Pinned Top): Deficit Trend Line Graph (Consumed - Dynamic Target)
       const ctxDef = document.getElementById('chartDeficitTrend')?.getContext('2d');
       if (ctxDef) {
         if (deficitChartInstance) deficitChartInstance.destroy();
         deficitChartInstance = new Chart(ctxDef, {
+          plugins: [dayLine],
           type: 'line',
           data: {
             labels,
@@ -3789,6 +3922,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       const ctxCal = document.getElementById('chartCaloriesTrend').getContext('2d');
       if (caloriesChartInstance) caloriesChartInstance.destroy();
       caloriesChartInstance = new Chart(ctxCal, {
+        plugins: [dayLine],
         type: 'bar',
         data: {
           labels,
@@ -3823,6 +3957,7 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       const ctxMac = document.getElementById('chartMacrosTrend').getContext('2d');
       if (macrosChartInstance) macrosChartInstance.destroy();
       macrosChartInstance = new Chart(ctxMac, {
+        plugins: [dayLine],
         type: 'bar',
         data: {
           labels,
@@ -3839,6 +3974,26 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
           scales: { y: { beginAtZero: true } }
         }
       });
+
+      // Chart 3: Body weight. A line from one weighing to the next, a point only where there is one.
+      const noWeight = !rows.some(r => r.weight);
+      document.getElementById('weightEmpty').textContent = `No weight logged in these ${dates.length} days.`;
+      document.getElementById('weightEmpty').classList.toggle('hidden', !noWeight);
+      document.getElementById('weightChartBox').classList.toggle('hidden', noWeight);
+      if (weightChartInstance) weightChartInstance.destroy();
+      weightChartInstance = new Chart(document.getElementById('chartWeightTrend').getContext('2d'), {
+        type: 'line',
+        plugins: [dayLine],
+        data: {
+          labels,
+          datasets: [{ label: 'Body weight (kg)', data: rows.map(r => r.weight), spanGaps: true, borderColor: cssVar('--ds-calories'), borderWidth: 2.5, pointRadius: 3.5, pointBackgroundColor: cssVar('--ds-calories') }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { grid: { color: 'rgba(161,161,170,0.12)' } } } }
+      });
+
+      trendDays = dates.map((d, i) => ({ d, words: trendWords(rows[i]) }));
+      markDay(markedDay, dayPinned);
+      fitWords();
 
       // Top Foods Analysis across selected date range
       const topLbl = document.getElementById('topFoodsRangeLabel');
@@ -3891,30 +4046,139 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
 
     // ==================== GOALS & TARGETS ====================
     function renderGoalsFormValues() {
-      document.getElementById('goalBaseCalories').value = appState.goals.baseCalories;
-      document.getElementById('goalWorkoutRollover').value = String(appState.goals.workoutRollover);
-      document.getElementById('goalProteinG').value = appState.goals.protein;
-      document.getElementById('goalCarbsG').value = appState.goals.carbs;
-      document.getElementById('goalFatG').value = appState.goals.fat;
-      const wEl = document.getElementById('goalWaterMl');
-      if (wEl) wEl.value = appState.goals.waterMl || 2500;
-      const crock = getCrockery();
-      document.getElementById('crockeryBowlSmallMl').value = crock.bowlSmallMl;
-      document.getElementById('crockeryBowlLargeMl').value = crock.bowlLargeMl;
-      document.getElementById('crockeryPlateSmallG').value = crock.plateSmallG;
-      document.getElementById('crockeryPlateLargeG').value = crock.plateLargeG;
+      const g = appState.goals, crock = getCrockery();
+      if (!document.getElementById('microGoalsFormGrid').firstElementChild) renderMicroGoalsInputs();
+      for (const [id, key] of Object.entries(GOAL_FIELDS)) putSetting(id, g[key]);
+      for (const [id, key] of Object.entries(CROCKERY_FIELDS)) putSetting(id, crock[key]);
+      MICRONUTRIENT_SCHEMA.forEach(m => putSetting('microGoal_' + m.key, g.micros[m.key] || m.fdaDv));
       previewDeficitAndMacros();
-      renderMicroGoalsInputs();
+      renderWaterShare();
+    }
+
+    const GOAL_FIELDS = { goalBaseCalories: 'baseCalories', goalWorkoutRollover: 'workoutRollover', goalProteinG: 'protein', goalCarbsG: 'carbs', goalFatG: 'fat', goalWaterMl: 'waterMl' };
+    const CROCKERY_FIELDS = { crockeryBowlSmallMl: 'bowlSmallMl', crockeryBowlLargeMl: 'bowlLargeMl', crockeryPlateSmallG: 'plateSmallG', crockeryPlateLargeG: 'plateLargeG' };
+
+    function readUnsaved() {
+      try { return JSON.parse(sessionStorage.getItem('food:unsaved')) || {}; } catch { return {}; }
+    }
+
+    // '' when the number can be saved, else what to say beside the field. A field that holds no number reads as '', and a list has no min or max.
+    function settingError(text, min, max, whole) {
+      const n = Number(text), say = v => Number(v).toLocaleString('en-AU');
+      if (text !== '' && Number.isFinite(n) && !(n < min) && !(max && n > max) && (!whole || Number.isInteger(n))) return '';
+      return `Use a ${whole ? 'whole ' : ''}number ${max ? `from ${say(min)} to ${say(max)}` : `of ${say(min)} or more`}`;
+    }
+
+    let typing = ''; // the field being typed in: "18.0" is 18, and must still not be drawn again before the next key
+    // Shows the saved value, unless something else was typed there: that stays.
+    function putSetting(id, value) {
+      const el = document.getElementById(id);
+      drawnSettings[id] = String(value);
+      if (id === typing) { noteSetting(id, el.value); return; }
+      if (id in unsaved) noteSetting(id, unsaved[id]);
+      if (!(id in unsaved)) { el.value = value; sayWrong(el, ''); return; }
+      if (el.value !== unsaved[id]) el.value = unsaved[id]; // not when it is the same: that would clear a half typed number
+      if (document.activeElement !== el) checkSetting(el);
+    }
+
+    function noteSetting(id, text) {
+      if (text !== '' && Number(text) === Number(drawnSettings[id])) delete unsaved[id];
+      else unsaved[id] = text;
+    }
+
+    function setSetting(id, value) {
+      const el = document.getElementById(id);
+      el.value = value;
+      noteSetting(id, el.value);
+      checkSetting(el);
+    }
+
+    function sayWrong(el, text) {
+      let p = document.getElementById(el.id + '_wrong');
+      if (!text) { p?.remove(); ['aria-invalid', 'aria-describedby'].forEach(a => el.removeAttribute(a)); return; }
+      if (!p) { p = document.createElement('p'); p.id = el.id + '_wrong'; p.className = 'set-wrong'; p.setAttribute('role', 'alert'); el.after(p); }
+      p.textContent = text;
+      el.setAttribute('aria-invalid', 'true');
+      el.setAttribute('aria-describedby', p.id);
+    }
+
+    // Only what was changed is judged: a number saved long ago outside these limits stays as it is.
+    function checkSetting(el) {
+      const wrong = el.id in unsaved ? settingError(el.value, el.min, el.max, ['goalBaseCalories', 'goalWaterMl'].includes(el.id)) : '';
+      sayWrong(el, wrong);
+      return !wrong;
+    }
+
+    // Food's own water target is out of sight while Habits sets it, and waits.
+    function changedSettings() {
+      return Object.keys(drawnSettings).filter(id => id in unsaved && !document.getElementById(id).hidden);
+    }
+
+    let settingsSaidT = 0, settingsShown = 0;
+    // said stands in place of the count; once nothing is left to save it goes after a moment.
+    function drawSettingsBar(said) {
+      try { Object.keys(unsaved).length ? sessionStorage.setItem('food:unsaved', JSON.stringify(unsaved)) : sessionStorage.removeItem('food:unsaved'); } catch {}
+      const bar = document.getElementById('settingsBar'), p = bar.querySelector('p'), n = changedSettings().length;
+      if (!said && !n && settingsSaidT) return;
+      clearTimeout(settingsSaidT); settingsSaidT = 0;
+      const text = said || (n ? `${n} ${n === 1 ? 'change' : 'changes'}` : '');
+      if (p.textContent !== text) p.textContent = text;
+      bar.querySelectorAll('button').forEach(b => { b.hidden = !n; });
+      if (said && !n) settingsSaidT = setTimeout(() => { settingsSaidT = 0; drawSettingsBar(); }, 2500);
+      if (!!text === bar.classList.contains('on')) return;
+      bar.classList.toggle('on', !!text);
+      if (text) { settingsShown = performance.now(); placeSettingsBar(); clearOfBar(document.activeElement); }
+    }
+
+    // On an iPhone the keyboard covers what stands at the bottom of the page. Not when zoomed by hand.
+    function placeSettingsBar() {
+      const bar = document.getElementById('settingsBar'), { offsetTop: y, height, scale } = visualViewport;
+      const room = height - bar.offsetHeight - Math.max(0, document.getElementById('los').getBoundingClientRect().bottom - y);
+      // On a phone on its side there is no room for a field and its message too: then the bar waits under the keyboard
+      const keys = scale < 1.01 && document.documentElement.clientHeight - y - height > 80 && room > 100;
+      bar.classList.toggle('over-keys', keys);
+      bar.style.bottom = keys ? `calc(100% - ${y + height}px)` : '';
+    }
+
+    // The browser scrolls a field just into view, which can be behind the bar
+    function clearOfBar(el) {
+      const bar = document.getElementById('settingsBar'), { offsetTop: y, height, scale } = visualViewport;
+      if (!bar.classList.contains('on') || !el?.closest('#tab-setup') || bar.contains(el)) return;
+      const end = Math.min(bar.offsetTop, scale < 1.01 ? y + height : Infinity); // offsetTop: where it ends up, also while it is still coming in
+      const over = (document.getElementById(el.id + '_wrong') || el).getBoundingClientRect().bottom + 12 - end;
+      if (over > 0) window.scrollBy(0, over);
+    }
+
+    // Sharing needs Habits to be in use. While it is on, the target is words, and Food's own number waits in its hidden field.
+    function renderWaterShare() {
+      const on = !!window.sharesWater?.(), box = document.getElementById('waterShare');
+      box.checked = on;
+      box.parentElement.hidden = !on && !window.sharesWater?.(true);
+      document.getElementById('goalWaterMl').hidden = on;
+      document.getElementById('waterShared').hidden = !on;
+      document.getElementById('goalWaterLabel').textContent = on ? 'Water target' : 'Water target (mL)';
+      drawSettingsBar();
+    }
+
+    // Saved at once, and only the water is drawn again: the rest of the form may be half filled.
+    function setWaterShare(on) {
+      catchUp();
+      appState.goals.waterShare = on;
+      if (!on && appState.days[getTodayIso()]) appState.days[getTodayIso()].waterOff = true; // today is judged by Food's own target again
+      saveStateToStorage();
+      if (on) window.shareWater?.({ start: true });
+      renderWaterShare();
+      renderWaterCard();
+      renderDeficitStreak();
     }
 
     function renderMicroGoalsInputs() {
       const grid = document.getElementById('microGoalsFormGrid');
       grid.innerHTML = MICRONUTRIENT_SCHEMA.map(m => {
-        const val = appState.goals.micros[m.key] || m.fdaDv;
         return `
           <div class="p-3 rounded-2xl bg-gray-50 border border-gray-200/70">
             <label for="microGoal_${m.key}" class="block text-[11px] font-bold text-gray-700 truncate">${m.name} (${m.unit})</label>
-            <input id="microGoal_${m.key}" type="number" step="0.1" min="0.1" value="${val}" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-gray-300 bg-white text-xs font-extrabold text-gray-900" />
+            <input id="microGoal_${m.key}" type="number" step="0.1" min="0.1" class="mt-1 w-full px-2.5 py-1.5 rounded-xl border border-gray-300 bg-white text-xs font-extrabold text-gray-900" />
           </div>
         `;
       }).join('');
@@ -3934,50 +4198,79 @@ html body[class] .ds-panel select.ds-field{font-size:15px!important;letter-spaci
       const c = parseFloat(document.getElementById('goalCarbsG').value) || 0;
       const f = parseFloat(document.getElementById('goalFatG').value) || 0;
       const sum = Math.round(p * 4 + c * 4 + f * 9);
-      document.getElementById('goalBaseCalories').value = sum;
-      previewDeficitAndMacros();
+      setSetting('goalBaseCalories', sum);
+      drawSettingsBar();
     }
 
+    // Fills the fields in; Save keeps them
     function resetMicroGoalsToFDA() {
-      MICRONUTRIENT_SCHEMA.forEach(m => {
-        appState.goals.micros[m.key] = m.fdaDv;
-      });
-      renderMicroGoalsInputs();
-      saveStateToStorage();
-      renderAll();
+      MICRONUTRIENT_SCHEMA.forEach(m => setSetting('microGoal_' + m.key, m.fdaDv));
+      drawSettingsBar();
     }
 
-    function saveGoalsFromForm() {
-      appState.goals.baseCalories = Math.max(800, parseInt(document.getElementById('goalBaseCalories').value, 10) || 2000);
-      appState.goals.workoutRollover = parseFloat(document.getElementById('goalWorkoutRollover').value);
-      if (isNaN(appState.goals.workoutRollover)) appState.goals.workoutRollover = 1.0;
-      appState.goals.protein = Math.max(10, parseFloat(document.getElementById('goalProteinG').value) || 100);
-      appState.goals.carbs = Math.max(0, parseFloat(document.getElementById('goalCarbsG').value) || 250);
-      appState.goals.fat = Math.max(10, parseFloat(document.getElementById('goalFatG').value) || 67);
-      appState.goals.waterMl = Math.max(500, parseInt(document.getElementById('goalWaterMl')?.value, 10) || 2500);
-      appState.crockery = {
-        bowlSmallMl: parseFloat(document.getElementById('crockeryBowlSmallMl').value),
-        bowlLargeMl: parseFloat(document.getElementById('crockeryBowlLargeMl').value),
-        plateSmallG: parseFloat(document.getElementById('crockeryPlateSmallG').value),
-        plateLargeG: parseFloat(document.getElementById('crockeryPlateLargeG').value)
-      };
-      appState.crockery = getCrockery(); // out-of-range or empty boxes fall back to the defaults
-      Object.entries({ crockeryBowlSmallMl: 'bowlSmallMl', crockeryBowlLargeMl: 'bowlLargeMl', crockeryPlateSmallG: 'plateSmallG', crockeryPlateLargeG: 'plateLargeG' })
-        .forEach(([id, key]) => { document.getElementById(id).value = appState.crockery[key]; });
-
-      MICRONUTRIENT_SCHEMA.forEach(m => {
-        const el = document.getElementById(`microGoal_${m.key}`);
-        if (el) {
-          const val = parseFloat(el.value);
-          if (!isNaN(val) && val > 0) {
-            appState.goals.micros[m.key] = val;
-          }
-        }
+    // Writes only what was changed here, so a target changed on another device stays
+    function saveSettings() {
+      const had = changedSettings();
+      if (!had.length) return;
+      catchUp();
+      const ids = changedSettings(), was = { goals: appState.goals, crockery: appState.crockery };
+      if (!ids.length) { drawSettingsBar('Saved'); return had; } // another window saved the same
+      const wrong = ids.map(id => document.getElementById(id)).filter(el => !checkSetting(el))[0];
+      if (wrong) {
+        wrong.scrollIntoView({ block: 'center' });
+        wrong.focus({ preventScroll: true });
+        document.getElementById(wrong.id + '_wrong').remove(); checkSetting(wrong); // put in anew, so it is announced each time
+        clearOfBar(wrong);
+        return;
+      }
+      const g = appState.goals = { ...was.goals, micros: { ...was.goals.micros } };
+      ids.forEach(id => {
+        const n = Number(unsaved[id]);
+        if (id in GOAL_FIELDS) g[GOAL_FIELDS[id]] = n;
+        else if (id in CROCKERY_FIELDS) appState.crockery = { ...getCrockery(), [CROCKERY_FIELDS[id]]: n };
+        else g.micros[id.slice('microGoal_'.length)] = n;
       });
-
-      saveStateToStorage();
+      if (!saveStateToStorage()) { Object.assign(appState, was); drawSettingsBar('Not saved: storage is full'); return; }
+      ids.forEach(id => delete unsaved[id]);
       renderAll();
+      drawSettingsBar('Saved');
+      return ids;
     }
+
+    function undoSettings() {
+      const ids = changedSettings();
+      typing = '';
+      ids.forEach(id => delete unsaved[id]);
+      renderAll();
+      drawSettingsBar('Changes undone');
+      return ids;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const tab = document.getElementById('tab-setup');
+      tab.addEventListener('input', e => {
+        if (!(e.target.id in drawnSettings)) return;
+        typing = e.target.id;
+        noteSetting(typing, e.target.value);
+        if (e.target.hasAttribute('aria-invalid')) checkSetting(e.target);
+        drawSettingsBar();
+      });
+      tab.addEventListener('focusout', e => { typing = ''; if (e.target.id in unsaved) checkSetting(e.target); });
+      tab.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) requestAnimationFrame(() => clearOfBar(e.target)); });
+      tab.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id in drawnSettings && e.target.matches('input')) { e.preventDefault(); saveSettings(); } });
+      document.getElementById('settingsBar').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b || performance.now() - settingsShown < 400) return; // the second tap of a double tap on what brought the bar
+        const ids = b.id === 'btnSettingsSave' ? saveSettings() : undoSettings();
+        // The pressed button goes: the focus returns beside the last field, not into it, or an iPhone would keep its keyboard open
+        const near = ids?.length && document.getElementById(ids[ids.length - 1]).parentElement;
+        if (near) { near.tabIndex = -1; near.focus({ preventScroll: true }); }
+      });
+      for (const type of ['resize', 'scroll']) visualViewport.addEventListener(type, () => { placeSettingsBar(); if (type === 'resize') clearOfBar(document.activeElement); });
+      // The space under the page is as high as the bar. It stays when the bar goes, so nothing jumps.
+      const bar = document.getElementById('settingsBar');
+      new ResizeObserver(() => { if (changedSettings().length) tab.style.setProperty('--bar', bar.offsetHeight + 'px'); }).observe(bar);
+    });
 
     // ==================== FOOD LOGGING MODAL & AUSTRALIAN + USDA SEARCH ====================
     function openLoggerModal(mode) {
@@ -6023,11 +6316,13 @@ Packaged products: use label values and the stated pack size. If verified refere
     // ==================== NAVIGATION & DATE SWITCHING ====================
     function changeDate(delta) {
       selectedDateStr = addDaysIso(selectedDateStr, delta);
+      openedFrom = null;
       renderAll();
     }
 
     function resetToToday() {
       selectedDateStr = getTodayIso();
+      openedFrom = null;
       renderAll();
     }
 
@@ -6055,7 +6350,13 @@ const mobileBtns = {
         else btn.removeAttribute('aria-current');
       });
 
-      if (tabName === 'trends') {
+      if (tabName === 'trends' && openedFrom) {
+        selectedDateStr = openedFrom.end || getTodayIso();
+        markedDay = openedFrom.day;
+        dayPinned = true;
+        openedFrom = null;
+        renderAll();
+      } else if (tabName === 'trends') {
         renderTrendsTab();
       }
     }
@@ -6075,6 +6376,20 @@ const mobileBtns = {
       pollBackgroundHealthSync(true);
     });
 
+    // Today and Habits write water here too. A page the browser kept asleep heard nothing of it, and its next save would undo it. A day that ended meanwhile is left as well.
+    let openDay = getTodayIso();
+    function catchUp() {
+      const day = getTodayIso(), stale = localStorage.getItem(STORAGE_KEY) !== storedText;
+      const turned = day !== openDay && !waterSheet.open && document.getElementById('mealSheet').hidden && ['loggerModal', 'workoutModal'].every(id => document.getElementById(id).classList.contains('hidden'));
+      if (turned) { if (selectedDateStr === openDay) selectedDateStr = day; openDay = day; }
+      if (stale || turned) reloadFromStorage();
+    }
+    window.addEventListener('pageshow', e => {
+      if (e.persisted) { typing = ''; unsaved = readUnsaved(); renderGoalsFormValues(); } // another page of this visit may have saved them
+      catchUp();
+    });
+    setInterval(catchUp, 30e3);
+
     window.addEventListener('lifeos:synced', e => {
       if (e.detail.key !== 'food' || !e.detail.changed) return;
       reloadFromStorage();
@@ -6084,13 +6399,9 @@ const mobileBtns = {
       if (e.key === STORAGE_KEY && e.newValue) reloadFromStorage();
     });
     function reloadFromStorage() {
-      // Settings: what was typed stays, every other field shows the new value, because saving writes them all
-      const typed = settingsFields().filter(el => el.id in drawnSettings && el.value !== drawnSettings[el.id]).map(el => [el.id, el.value]);
       const focused = document.activeElement?.id;
       loadStateFromStorage();
       renderAll();
-      typed.forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
-      if (typed.length) previewDeficitAndMacros();
       if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus({ preventScroll: true });
     }
 
@@ -6100,10 +6411,31 @@ const mobileBtns = {
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        catchUp();
         pollBackgroundHealthSync(true);
       }
     });
   </script>
+<script type="module">
+// Water is counted once, here and in Habits: apps/habits/water.js says how.
+import { changed, fresh, storeOf } from '/sync.js';
+import { use, validState } from '/habits/logic.js';
+import { pour, shares } from '/habits/water.js';
+const habits = () => { try { const s = JSON.parse(localStorage.getItem(storeOf('habits'))); return validState(s) ? use(s) : null; } catch { return null; } };
+// could: whether it is possible, switched on or not
+window.sharesWater = could => shares(could ? { goals: {} } : appState, habits(), getTodayIso());
+window.shareWater = how => {
+  catchUp();
+  const s = unreadable ? null : habits(), both = pour(appState, s, getTodayIso(), how);
+  if (!both || both.food && !saveStateToStorage()) return both;
+  if (both.habits) try { localStorage.setItem(storeOf('habits'), JSON.stringify(s)); changed('habits'); } catch {} // full: Habits gets the drinks from Food later
+  return both;
+};
+addEventListener('lifeos:synced', e => {
+  const both = !document.hidden && fresh('food') && fresh('habits') && window.shareWater();
+  if (both?.food || both?.habits || e.detail.changed) { renderWaterShare(); renderWaterCard(); renderDeficitStreak(); }
+});
+</script>
 <script>
 (function () {
   var EASE = 'cubic-bezier(.32,.72,0,1)';

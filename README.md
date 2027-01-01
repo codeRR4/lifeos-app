@@ -35,6 +35,10 @@ Only if you connect it:
 - Food photos and descriptions go to Google Gemini, with your own key.
 - Calorie API and USDA get the words you search for in Food.
 
+Only when you press it:
+
+- Join opens an event's meeting, and Directions opens its place in Apple Maps, both outside LifeOS.
+
 From the start:
 
 - Searching for a food asks Open Food Facts.

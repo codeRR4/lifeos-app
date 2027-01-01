@@ -3,7 +3,9 @@ import { events, add, change, remove } from '../lib/caldav.js';
 
 const DATE = /^\d{4}-\d\d-\d\d$/;
 function fields(b, move) {   // move: only the times change, so a long place or a missing name stays as it is
-  const title = String(b?.title ?? '').trim().slice(0, 300), location = String(b?.location ?? '').trim().slice(0, 300), allDay = !!b?.allDay, { start, end } = b || {};
+  // a meeting link can be long: cut, it would be broken in iCloud too
+  const text = (k, n) => typeof b?.was?.[k] === 'string' && b[k] === b.was[k] ? b[k] : String(b?.[k] ?? '').trim().slice(0, n);   // not changed: every letter stays
+  const title = text('title', 300), location = text('location', 5000), allDay = !!b?.allDay, { start, end } = b || {};
   const ok = v => typeof v === 'string' && (allDay ? DATE.test(v) : v.endsWith('Z')) && !isNaN(Date.parse(v));
   if (!title && !move) throw fail(400, 'Give the event a name.');
   if (!ok(start) || !ok(end) || Date.parse(end) <= Date.parse(start)) throw fail(400, 'The end must be after the start.');

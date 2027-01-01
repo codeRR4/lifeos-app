@@ -38,7 +38,7 @@ button{border:0;justify-self:auto}
 :is(#_ #_,[id^=quickTab]).bg-gray-900,.ds-pill[aria-pressed=true]{border-color:var(--ink)!important}
 :is(#_ #_,.rounded-full,.ds-btn,label[for^=input],#mealSheetClose){border-radius:2px!important}.ds-btn{font-size:16px!important}.td-pills .ds-pill{min-height:44px}
 .ds-pill{color:var(--text)!important}.ds-pill--outline,.ds-pill--page,.ds-pill--tint{box-shadow:none}
-:is(#_ #_,#btnSaveAllGoals,#btnUnifiedSearch,#btnLookupBarcode,#btnAnalyzePhotoAI,#btnAddCustomFoodSubmit,.nf-log,#workoutModal .bg-emerald-600,#btnSaveWorkoutBurn){background:var(--ink)!important;color:var(--bg)!important;border:1px solid var(--ink)!important;border-radius:2px!important}
+:is(#_ #_,#btnSettingsSave,#btnUnifiedSearch,#btnLookupBarcode,#btnAnalyzePhotoAI,#btnAddCustomFoodSubmit,.nf-log,#workoutModal .bg-emerald-600,#btnSaveWorkoutBurn){background:var(--ink)!important;color:var(--bg)!important;border:1px solid var(--ink)!important;border-radius:2px!important}
 :is(#_ #_,[id^=btnClose],#mealSheetClose){border:0!important;background:none!important;color:var(--ink);min-width:44px}
 @media(hover:hover){:is(#_ #_,.ds-pill,.ds-btn,.nf-chip,.td-water-add,a.bg-gray-100,button.bg-gray-100):hover{background:#ffffff14!important}}
 
@@ -59,6 +59,11 @@ html body[class] main>section:not(#tab-today,.hidden){display:grid;gap:44px}html
 .ds-bar>b,:is(#_,main .bar-transition){border-radius:0!important;background:#b98350 url(/habits/timber.webp) 0/480px auto!important}
 #waterProgressBar{background:#2b4a5c url(/habits/water.webp) 0/480px auto!important}
 :is(#_ #_,main .bar-transition[style*=ds-bad]){background:var(--hot)!important}
+
+/* Trends: the day under the finger in words, above each chart. The place is kept, so nothing moves when they change. */
+.tr-read{display:flex;flex-direction:column;min-height:48px;margin-bottom:8px;font-size:16px;line-height:24px}.tr-read span{font-size:14px;color:var(--soft)}:is(#_ #_,.tr-read b){font-weight:500!important}
+#tab-trends .flex:has(>[data-open-day]){flex-wrap:wrap}#tab-trends [data-open-day]{flex:none}:has(>[data-open-day])>:is(h3,.tr-read){flex:1 1 120px}/* without room beside it the button goes under */@media(max-width:229px){#tab-trends .flex:has(#btnTrendRange7){flex-wrap:wrap}}
+#tab-trends .mb-3:has([data-open-day]){margin-bottom:0;min-height:44px;gap:12px}#tab-trends canvas{cursor:pointer;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:#0000}
 
 /* The day: numbers on the left, meals beside them once there is room */
 #tab-today:not(.hidden){gap:36px 16px}
@@ -99,10 +104,24 @@ html body[class] main>section:not(#tab-today,.hidden){display:grid;gap:44px}html
 :is(#_ #_,.text-lg,.text-xl,.nf-title,#loggerModalTitle,.td-sheet-head h2,#mealSheetClose,.ds-goal-num,.td-list h2,main h2.text-base,main .ios-card h3.text-base){font-size:24px!important;line-height:1.15!important;letter-spacing:-.01em!important}
 :is(#_,.text-2xl,.text-3xl,.td-big,.td-water-num .ds-num,.td-micros .ds-num,.tr-val .ds-num,.nf-num){font-size:40px!important;line-height:1!important}
 
+/* Water shared with Habits: the target in words, as high as the field it stands for, and the tick box */
+#waterShared{min-height:44px;display:flex;align-items:center;font-size:16px}#waterShared[hidden],.water-share[hidden]{display:none}.water-share{display:flex;flex-wrap:wrap;align-items:center;min-height:44px;font-size:14px;cursor:pointer}:is(#_ #_,.water-share input){flex:none;outline-offset:-2px;width:40px;background:none!important;border:0!important}.water-share span{flex:1 1 64px}
+
 /* Fields, as in Habits: a line to write on */
 :is(#_,input,textarea)::placeholder{color:var(--soft)!important;opacity:1}#inputBodyWeight{width:112px;flex:none}#btnSaveWeight{flex:none;padding:0 16px!important}#inputBodyWeight+span{flex:none}
 :is(#_ #_,body input:not([type=checkbox],[type=range],[type=file]),body select,body textarea){min-height:44px;padding:0 12px!important;border:0!important;border-bottom:1px solid var(--soft)!important;border-radius:0!important;background-color:var(--fill)!important;color:var(--text)!important}:is(#_ #_,textarea){padding:10px 12px!important}
 :is(#_ #_ #_,[role=dialog],dialog) :is(input:not([type=checkbox],[type=range],[type=file]),select,textarea){background-color:var(--bg)!important}
+/* A field to choose from has an arrow, or it looks like one to type in */
+:is(#_ #_ #_ #_,select){-webkit-appearance:none!important;appearance:none!important;padding-right:32px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23eceae4' stroke-width='1.5'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E")!important;background-position:right 8px center!important;background-size:20px!important;background-repeat:no-repeat!important}
+:is(#_ #_ #_ #_,#mealSectionsContainer select[id^=entryPortion_]){padding-right:24px!important;background-position:right 2px center!important}/* narrow: its words come first */
+@media(max-width:374px){:is(#_ #_ #_ #_,#mealSectionsContainer select[id^=entryPortion_]){width:calc(100vw - 206px)!important;padding:0 20px 0 6px!important;background-position:right 0 center!important}:is(#_ #_ #_ #_,#mealSectionsContainer input[id^=entryPortion_]){width:56px!important;padding:0 4px!important}}
+/* Settings: what is not saved yet stands at the bottom, and only then. The page keeps room for it, so nothing jumps when it goes. */
+#tab-setup{padding-bottom:calc(var(--bar,61px) - 20px)}
+#settingsBar{position:fixed;z-index:30;inset:auto 0 0;background:var(--low);border-top:1px solid var(--line);padding:8px max(var(--g),env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(var(--g),env(safe-area-inset-left,0px));opacity:0;transform:translateY(100%);pointer-events:none;transition:opacity .2s cubic-bezier(.2,.8,.2,1),transform .2s cubic-bezier(.2,.8,.2,1)}
+#settingsBar.on{opacity:1;transform:none;pointer-events:auto}#settingsBar.over-keys{padding-bottom:8px}
+#settingsBar>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;max-width:calc(1240px - 2*var(--g));margin:0 auto}#settingsBar p{flex:1 1 84px;max-width:none}#settingsBar [hidden]{display:none}
+@media(min-width:1000px){body:has(#side) #settingsBar{left:212px}}#foodTabs{flex-wrap:wrap;row-gap:0}
+.set-wrong{margin-top:6px;font-size:14px;color:var(--ds-bad)}[hidden]+.set-wrong{display:none}#microGoalsFormGrid:has(.set-wrong){align-items:start}
 /* Portion fields at full size, so they can be tapped. Never under 16px, because iPhones zoom in on anything smaller. */
 :is(#_ #_ #_,#mealSectionsContainer [id^=entryPortion_]){height:44px!important;min-height:44px!important;margin:0!important;transform:none!important;padding:0 10px!important;font-size:16px!important}
 :is(#_ #_ #_,#mealSectionsContainer input[id^=entryPortion_]){width:72px!important}:is(#_ #_ #_,#mealSectionsContainer select[id^=entryPortion_]){width:min(190px,100vw - 222px)!important}
@@ -152,3 +171,7 @@ summary .ic{transition:transform .2s}[open]>summary .ic{transform:rotate(180deg)
 /* A row of choices that runs on fades out in the space beside it, so nothing is cut off hard */
 :is(#_,.no-scrollbar){margin-inline:-16px;padding-inline:16px 40px!important;scroll-padding-inline:16px 40px;-webkit-mask:linear-gradient(90deg,#0000,#0003 4px,#000c 12px,#000 16px calc(100% - 40px),#000c calc(100% - 28px),#0003 calc(100% - 10px),#0000);mask:linear-gradient(90deg,#0000,#0003 4px,#000c 12px,#000 16px calc(100% - 40px),#000c calc(100% - 28px),#0003 calc(100% - 10px),#0000)}
 :is(#_,#loggerModalTabsBar){margin-inline:0;padding-left:20px!important}
+/* large text: an average that no longer fits beside another takes its own row */
+#trendKpiHero{display:flex;flex-wrap:wrap}#trendKpiHero>*{flex:1 1 calc(50% - 12px);min-width:min-content}
+@media(min-width:768px){#trendKpiHero>*{flex-basis:calc(25% - 12px)}}
+:is(:has(>#btnSaveWeight),#tab-trends>:first-child){flex-wrap:wrap}

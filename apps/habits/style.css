@@ -1,4 +1,6 @@
 /* What Habits adds to the shared look (base.css: colours, type, buttons, fields, tick boxes, folders). */
+/* --w is a hundredth of the page beside the sidebar (--side, shell.css), --head the height of the top row. */
+:root{--w:calc((100vw - var(--side,0px))/100);--head:70px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .text{border:0;padding:9px 0;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 
@@ -22,7 +24,7 @@
 .key p{max-width:none}.key{font-size:14px;color:var(--soft)}.key i{display:block;height:12px;background:linear-gradient(90deg,#2b4ab2,#7030a8,#cb316a,#f27128,#ffd652)}.key div{display:flex;justify-content:space-between;gap:8px;padding:5px 0 4px}
 body[data-tab=today] #hero{grid-template-columns:1fr minmax(0,42%)}body[data-tab=today] .say,.run{grid-column:1/-1}.run{padding-top:10px}
 .mini{grid-area:1/2}
-.bars{display:flex;gap:clamp(1px,.28vw,4px);height:clamp(58px,9vw,104px);align-items:end}
+.bars{display:flex;gap:clamp(1px,.28*var(--w),4px);height:clamp(58px,9*var(--w),104px);align-items:end}
 .bars.long{gap:0}.bars i{flex:1;height:100%;background:#262623;position:relative}
 .bars .done{background:url(steel.webp) calc(var(--i)*-19px) 0/960px 100%}
 .bars .lost{background:url(rust.webp) calc(var(--i)*-19px) 0/960px 100%}
@@ -74,7 +76,7 @@ form.log{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}form.log butto
 .replay{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;font-size:14px;color:var(--soft)}
 .replay input{appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(#55534e,#55534e) center/100% 2px no-repeat;cursor:pointer;touch-action:none}
 .replay input::-webkit-slider-thumb{appearance:none;width:22px;height:40px;background:url(knurl.webp) center/300px;border-radius:2px}.replay input::-moz-range-thumb{width:22px;height:40px;background:url(knurl.webp) center/300px;border:0;border-radius:2px}
-.words{display:grid;gap:8px}.words h1{font-size:clamp(44px,5vw,72px);line-height:1;letter-spacing:-.04em;font-variant-numeric:lining-nums proportional-nums}
+.words{display:grid;gap:8px}.words h1{font-size:clamp(44px,5*var(--w),72px);line-height:1;letter-spacing:-.04em;font-variant-numeric:lining-nums proportional-nums}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-width:760px}figure{position:relative}figure img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}figcaption{font-size:14px;color:var(--soft)}
 .board figure button{position:absolute;right:0;top:0;background:#10100f;border:0;min-width:44px;padding:0}
 .links{display:grid;gap:12px;max-width:640px}.links>div{display:grid;grid-template-columns:56px 1fr;align-items:center}.links b{font-size:24px}
@@ -95,7 +97,7 @@ dialog h1{font-size:24px}#clock{font-size:clamp(112px,34vw,220px);line-height:.8
 html{scroll-padding-top:calc(var(--bar,0px) + 18px)}button,label,input[type=checkbox]{touch-action:manipulation}
 @supports(hanging-punctuation:first){.sets input::-webkit-inner-spin-button{appearance:none;margin:0}}
 @media(min-width:980px){
-.lift{grid-template-columns:1fr minmax(300px,1.1fr);gap:20px;align-items:start}
+.lift{grid-template-columns:1fr minmax(356px,1.1fr);gap:20px;align-items:start}
 .task{grid-template-columns:44px minmax(150px,.8fr) minmax(0,1.3fr) auto minmax(150px,30%);min-height:48px;padding:1px 0}
 .task>label:nth-child(2){grid-column:2/4!important;display:grid;grid-template-columns:subgrid;align-items:baseline}.task label span{font-size:16px}.task>.btn{grid-area:1/4}
 .task>.mat{grid-area:1/5;height:12px;width:58%;justify-self:end}.task.on>.mat{height:46px;width:100%}
@@ -105,21 +107,28 @@ html{scroll-padding-top:calc(var(--bar,0px) + 18px)}button,label,input[type=chec
 .sides .heads{display:grid;color:var(--soft)}.sides>div{grid-template-columns:150px 1fr 1fr;gap:20px}.sides label span{display:none}.two{grid-template-columns:1fr 1fr;gap:28px}
 .figs{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:980px){
-#bar{padding-block:16px 10px;min-height:70px}#nav{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--bar,0px) + 13px);display:flex;gap:26px}.phone{display:none!important}
-#timer{position:absolute;right:var(--g);top:calc(var(--bar,0px) + 7px)}
-body[data-tab=today] #hero{grid-template-columns:auto minmax(0,1fr) minmax(0,40%);gap:18px clamp(24px,4vw,64px)}
-.count b{font-size:clamp(230px,24vw,360px)}body[data-tab=today] .say{grid-column:2;align-self:end;font-size:24px;line-height:1.25;letter-spacing:-.01em;padding-bottom:14px;max-width:22ch}
+#bar{padding-block:16px 10px;min-height:var(--head)}[data-unsynced]{--note:28px}#nav{position:absolute;left:calc(var(--side,0px) + var(--g) + 6.75em);top:calc(var(--bar,0px) + var(--note,0px) + 13px);display:flex;gap:26px}.phone{display:none!important}
+#timer{position:absolute;right:var(--g);top:calc(var(--bar,0px) + var(--note,0px) + 7px)}
+body[data-tab=today] #hero{grid-template-columns:auto minmax(0,1fr) minmax(0,40%);gap:18px clamp(24px,4*var(--w),64px)}
+.count b{font-size:clamp(190px,24*var(--w),360px)}body[data-tab=today] .say{grid-column:2;align-self:end;font-size:24px;line-height:1.25;letter-spacing:-.01em;padding-bottom:14px;max-width:22ch}
 body[data-tab=today] .mini{grid-area:1/3;display:grid;grid-template-columns:1fr 150px;gap:24px;align-items:end}.mini .figure{max-height:320px}.mini .figs{display:grid;grid-template-columns:1fr;gap:12px;padding-bottom:12px}.mini .figs b{font-size:32px}
 main{padding-bottom:72px;gap:60px}
 body[data-tab=body]{display:grid;grid-template:auto 1fr/minmax(0,1.05fr) minmax(0,1fr)}body[data-tab=body] #demo,body[data-tab=body] #bar{grid-column:1/-1}
-body[data-tab=body] #hero{position:sticky;top:var(--bar,0px);height:calc(100svh - var(--bar,0px) - 60px);align-content:center;padding-block:0 20px}body[data-tab=body] .figure{max-height:calc(100svh - var(--bar,0px) - 392px)}body[data-tab=body] main{padding-left:0}
+body[data-tab=body] #hero{position:sticky;top:var(--bar,0px);height:calc(100svh - var(--bar,0px) - var(--note,0px) - var(--head) + 10px);align-content:center;padding-block:0 20px}body[data-tab=body] .figure{max-height:calc(100svh - var(--bar,0px) - var(--note,0px) - var(--head) - 322px)}body[data-tab=body] main{padding-left:0}
 body[data-tab=plan] main,body[data-tab=why] main{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px}body[data-tab=why] main section:nth-child(-n+2){grid-column:1/-1}body[data-tab=plan] main .snacks{grid-column:1/-1}.snacks .picks{grid-template-columns:repeat(3,1fr);gap:4px}.lunch .steps,.snacks .steps{display:none}
-#toast{bottom:28px}}
+#toast{bottom:28px;left:calc(50% + var(--side,0px)/2);max-width:calc(100% - var(--side,0px) - 32px)}}
+/* With little room beside the sidebar: each lift is one column, or a weight like 102.5 is cut off. Then the words on Today go under the number and the figure. */
+@media(min-width:980px) and (max-width:1499px){.lift{grid-template-columns:1fr;gap:10px}}
+@media(min-width:1000px) and (max-width:1199px){body[data-tab=body] .figs{grid-template-columns:repeat(2,1fr)}
+body[data-tab=today] #hero{grid-template-columns:auto minmax(0,1fr);padding-top:16px}body[data-tab=today] .say{grid-area:2/1/3/-1;max-width:none;padding:0}body[data-tab=today] .mini{grid-area:1/2}}
+/* With less still, the links get a row of their own. */
+@media(min-width:1000px) and (max-width:1099px){:root{--head:112px}#bar{align-items:start;padding-top:24px}#nav{left:calc(var(--side) + var(--g));top:calc(var(--bar,0px) + var(--note,0px) + 64px)}
+body[data-tab=plan] main{column-gap:32px}.sheet.card{padding-inline:18px}}
 /* The year: a stack for each day, a block for each goal. Large screens only. */
 .year{gap:20px!important}.how{color:var(--soft);font-size:14px}.year .figs span{display:block;text-wrap:balance}
 .told{display:grid;gap:18px}#day-read{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;min-height:60px}#day-read b{font-size:24px;line-height:1.2;grid-column:1/-1}#day-read>span:not(.mats){color:var(--soft)}#day-read .mats{grid-area:2/2}
-@media(min-width:980px){.year{grid-template-columns:minmax(270px,25vw) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:28px clamp(24px,4vw,64px)!important}
-.year .yr{grid-area:1/2/4/3;--row:clamp(30px,(100svh - 300px)/12,64px)}.year .how{align-self:end}.year .count b{font-size:clamp(126px,13.6vw,230px)}.year .figs{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.year{grid-template-columns:minmax(270px,25*var(--w)) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:28px clamp(24px,4*var(--w),64px)!important}
+.year .yr{grid-area:1/2/4/3;--row:clamp(30px,(100svh - var(--bar,0px) - var(--head) - 185px)/12,64px)}.year .how{align-self:end}.year .count b{font-size:clamp(126px,13.6*var(--w),230px)}.year .figs{grid-template-columns:1fr 1fr}}
 .small .year{display:grid;align-items:end;grid-template-columns:auto 1fr;gap:20px 32px!important}.small .year .yr,.small .year .how{grid-column:1/-1}.small .year .count b{font-size:112px}.small .year .yr{--row:clamp(24px,(100svh - 520px)/12,48px)}.small .year .figs{grid-template-columns:1fr 1fr}
 /* Small screens: one display, no vertical scrolling, swipe between tabs. */
 html:has(.small),.small{height:100%;overflow:hidden}

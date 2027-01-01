@@ -5,7 +5,7 @@ export function foodDay(food, d) {
   const r = food?.days?.[d], g = food?.goals || {}, all = Array.isArray(r?.entries) ? r.entries.filter(Boolean) : []; if (all.every(x => /^habits-.*-lunch$/.test(x.uid))) return null;
   const sum = k => all.reduce((n, x) => n + (x[k] || 0) * ((x.grams || 100) / 100), 0);
   const cal = Math.round(sum('cal')), of = (Number(g.baseCalories) || 2000) + Math.round((Number(r.burned) || 0) * (typeof g.workoutRollover === 'number' ? g.workoutRollover : 1));
-  const water = Math.max(0, Math.round(Number(r.waterMl) || 0)), waterOf = Math.max(500, Math.round(Number(g.waterMl) || 2500));
+  const water = Math.max(0, Math.round(Number(r.waterMl) || 0)), waterOf = r.waterWas !== undefined && !r.waterOff ? 3000 : Math.max(500, Math.round(Number(g.waterMl) || 2500));   // joined with Habits: its 3 litres
   return { cal, of, protein: Math.round(sum('protein')), proteinOf: Number(g.protein) || 100, water, waterOf, ok: cal <= of };
 }
 // The first day with anything logged, of each kind.

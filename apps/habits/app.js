@@ -2,6 +2,7 @@ import '/sync.js';
 import { merge3 } from '/merge.js';
 import { ME } from './me.js';
 import { use, setPlan, lastWeek, inProgram, GOAL, START_KG, TARGET_KG, iso, toDate, addDays, daysBetween, session, TASK, tasksFor, doneCount, setGoal, keepRun, isClosed, status, enforce, concede, excuse, best, fresh, validState, bodyAt, sessionsOf, target, LIFTS, PROGRAM, MUSCLES } from './logic.js';
+import { pour, glasses } from './water.js';
 import { RECIPES, SNACKS, dayTarget, dayFood, lunchOn } from './food.js';
 import { pc, heat, firstLog, figure as drawFigure, bodyFigs, yearOf, yearGrid } from './progress.js';
 
@@ -10,7 +11,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const nice = d => toDate(d).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const KEY = 'lifeos-habits', FOOD = 'nomsflow_v2_au_state';   // the second belongs to Food: web/meals.js writes the lunch and snacks there, nothing else does
+const KEY = 'lifeos-habits', FOOD = 'nomsflow_v2_au_state';   // the second belongs to Food: web/meals.js writes the lunch and snacks there and save() today's water (water.js), nothing else does
 
 /* storage: text in localStorage, pictures in IndexedDB. web/sync.js copies the text to the server. */
 const parse = raw => { try { const s = JSON.parse(raw); if (validState(s)) return { ...s, lifts: s.lifts ?? [] }; } catch {} };
@@ -85,7 +86,20 @@ const redraw = () => { if (typing()) owed = true; else { owed = false; render();
 const now = () => demo ? demo.now() : new Date();
 let today = iso(now()), closing = false, timer, seen = null, dayAt = null, picked = null, split = null, worked = {}, choice = {};
 const state = () => S.broke ? { phase: 'reset', count: 0 } : status(S, today);
-const save = () => { if (demo || composing && news()) return; const had = take(); try { const raw = JSON.stringify(S); localStorage.setItem(KEY, raw); met = raw; LifeOS.changed('habits'); } catch { toast('Could not save. Storage on this device is full or blocked.'); } if (had) show(); };
+const larder = () => { try { return JSON.parse(localStorage.getItem(FOOD)); } catch { return null; } };
+// Water changed here since the last save goes to Food too, and what Food knows comes back. typed: a key in a text field, so Food, which is large, is not read for nothing.
+let full = false, byHand;   // full: it did not fit, so only the next press tries again. byHand: the day whose water goal was ticked or unticked, and which
+const save = typed => {
+  if (demo || composing && news()) return;
+  const had = take(), was = JSON.parse(met).days[today] ?? {}, cups = glasses(S.days[today]), before = structuredClone(S.days[today]);
+  const tick = byHand?.d === today && !!S.days[today]?.done.water === byHand.on ? byHand.on : undefined;   // a tick that could not be saved may have been changed since, or be yesterday's
+  const food = today === iso(new Date()) && !(typed && cups === glasses(was)) && larder(), both = food && pour(food, S, today, { was, tick }), raw = JSON.stringify(S);
+  try {
+    localStorage.setItem(KEY, raw); met = raw; full = false; byHand = undefined; LifeOS.changed('habits');
+    if (both?.food) { localStorage.setItem(FOOD, JSON.stringify(food)); LifeOS.changed('food'); }   // if only this fails, Food gets the drinks from Habits later
+  } catch { full = true; if (met !== raw) { if (before) S.days[today] = before; else delete S.days[today]; } toast('Could not save. Storage on this device is full or blocked.'); }
+  if (had || glasses(S.days[today]) !== cups) show();
+};
 const day = (d = today) => (S.days[d] ??= { done: {} });
 let toastT; const toast = m => { $('#toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 4500); };
 
@@ -341,8 +355,8 @@ const VIEWS = {
     const weeks = [], old = Object.keys(S.days).filter(d => d < S.start && (S.days[d].note || doneCount(S.days[d], d))).sort();
     let n = 0;
     for (let d = S.start; d <= today && n <= GOAL; d = addDays(d, 1)) { const held = S.days[d]?.hold, num = held ? 0 : ++n; if (num > GOAL) break; const w = Math.floor((n - (held ? 0 : 1)) / 7); (weeks[w] ??= []).push([d, num]); }
-    const entry = ([d, num]) => `<li><b>${num || '–'}</b><time>${nice(d)}</time><p class="hand">${esc(S.days[d]?.note) || (S.days[d]?.hold ? 'On hold.' : d === today ? 'Not written yet.' : 'Nothing written.')}</p>${editYesterday(d)}<span class="mats" role="img" aria-label="${doneCount(S.days[d], d)} of ${tasksFor(d).length} tasks">${tasksFor(d).map(t => `<i class="mat m-${t} ${S.days[d]?.done?.[t] ? 'on' : ''}"></i>`).join('')}</span></li>`;
-    const folder = (c, tabName, items, open) => `<details class="folder ${c}" name="week" ${open ? 'open' : ''}><summary><span class="tab">${tabName}</span></summary><ol class="entries" data-do="entry">${items}</ol></details>`;
+    const entry = ([d, num]) => `<li${d === sought ? ' id="sought" class="full" tabindex="-1"' : ''}><b>${num || '–'}</b><time>${nice(d)}</time><p class="hand">${esc(S.days[d]?.note) || (S.days[d]?.hold ? 'On hold.' : d === today ? 'Not written yet.' : 'Nothing written.')}</p>${editYesterday(d)}<span class="mats" role="img" aria-label="${doneCount(S.days[d], d)} of ${tasksFor(d).length} tasks">${tasksFor(d).map(t => `<i class="mat m-${t} ${S.days[d]?.done?.[t] ? 'on' : ''}"></i>`).join('')}</span></li>`;
+    const folder = (c, tabName, items, open, has = items.includes('<li id="sought"')) => `<details class="folder ${c}" name="week" ${has || open && !sought ? 'open' : ''}><summary><span class="tab">${tabName}</span></summary><ol class="entries${has ? ' one' : ''}" data-do="entry">${items}</ol></details>`;
     return `<section><h2>Diary</h2>${weeks.length || old.length ? '' : `<p>Your first folder opens on ${nice(S.start)}. Each night’s audit is filed here, a folder a week.</p>`}
       <div class="cabinet">${weeks.map((w, i) => folder(PLATE[i % 5], `Week ${i + 1}`, w.toReversed().map(entry).join(''), i === weeks.length - 1)).toReversed().join('')}
       ${Array.from({ length: Math.ceil(old.length / 7) }, (_, i) => old.toReversed().slice(i * 7, i * 7 + 7)).map(w => folder('black', `Before this run, from ${toDate(w.at(-1)).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}`, w.map(d => entry([d, 0])).join(''))).join('')}
@@ -378,7 +392,7 @@ new ResizeObserver(chart).observe($('#main'));
 new ResizeObserver(chart).observe($('#pager'));
 
 const TABS = { today: 'Today', year: 'Year', body: 'Body', diary: 'Diary', why: 'Why', plan: 'Plan' };
-const tab = () => TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'today';
+const tab = () => { const t = location.hash.slice(1).replace(/^diary-.*/, 'diary'); return TABS[t] ? t : 'today'; };
 
 /* Small screens: three tabs side by side in a native swipe scroller. Every screen fits the display,
    so long views show one section, or one step of a section, at a time. Built from the same VIEWS as desktop. */
@@ -403,6 +417,7 @@ function panel(t) {
     const pickFood = document.createElement('div'); pickFood.className = 'split'; pickFood.innerHTML = ['Lunch', 'Snacks'].map(k => `<button id="food-${k}" data-do="foodtab" data-tab="${k}" aria-pressed="${k === food.tab}">${k}</button>`).join('');
     const top = name === 'Log' ? secs[0].querySelector('.split') : name === 'Food' ? pickFood : null, foot = name === 'Week' ? secs[0].querySelector(':scope>p') : null;
     at[name] ??= name === 'Week' ? (toDate(today).getDay() + 6) % 7 : 0;
+    const due = name === 'Entries' && sought ? steps.findIndex(x => x.querySelector('#sought')) : -1; if (due >= 0) at[name] = due;
     const n = at[name] = Math.min(at[name], steps.length - 1);
     steps[n].querySelectorAll('details').forEach(d => d.open = true); if (steps[n].matches('details')) steps[n].open = true;
     if (t === 0 && !n && name === todayNames(st)[0]) { let [label, num] = headline(st); const left = tasksFor(today).length - doneCount(S.days[today], today);
@@ -429,13 +444,24 @@ function mark() {
   [...$('#nav').children].forEach((b, i) => b.toggleAttribute('aria-current', i === n));
   [...$('#pager').children].forEach((x, i) => x.inert = i !== n);
 }
-function go(t, seg) {
+function go(t, seg, now) {
   if (seg) segs[t] = seg;
   panel(t);
-  $('#pager').scrollTo({ left: t * $('#pager').clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
+  $('#pager').scrollTo({ left: t * $('#pager').clientWidth, behavior: now || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth' });
 }
-$('#pager').addEventListener('scroll', mark, { passive: true });
+$('#pager').addEventListener('scroll', () => { mark(); if (sought && pageAt() !== 2) { sought = null; panel(2); } }, { passive: true });   // once left, the Diary is whole again
 const ROUTE = { year: [2, 'Year'], body: [1, 'Body'], diary: [2, 'Entries'], why: [2, 'Why'], plan: [1, 'Week'] };
+
+// "#diary-2027-01-04" is a day found in LifeOS: its folder opens there, and on a phone its entry stands open.
+let sought = null;
+function seek() {
+  const d = location.hash.match(/^#diary-(\d{4}-\d\d-\d\d)$/)?.[1]; sought = d; if (!VIEWS.diary().includes('<li id="sought"')) sought = null;   // the diary lists no days after the goal
+}
+// The focus waits for the page, and goes to the day only when it was asked for. A redraw gives it back by its id.
+function toSought() {
+  if (!sought) return; if (small.matches) { mark(); document.documentElement.toggleAttribute('data-pressed', true); }   // or the page in view is still inert. Only this entry shows there, so its ring waits for a key (shell.js)
+  const li = $('#sought'); li?.focus({ preventScroll: true }); li?.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
 
 let waiting = false;
 function render(move) {
@@ -495,11 +521,11 @@ const DO = {
     t.dataset.bind = 'note'; t.dataset.d = b.dataset.d; t.setAttribute('aria-label', 'Yesterday’s entry');
     b.previousElementSibling.replaceWith(t); b.remove(); t.focus();
   },
-  entry(b, e) { if (small.matches && !e.target.closest('textarea')) { const li = e.target.closest('li'); if (li) { b.classList.toggle('one'); li.classList.toggle('full'); } } },
+  entry(b, e) { if (small.matches && !e.target.closest('textarea')) { const li = e.target.closest('li'); if (li) { b.classList.toggle('one'); li.classList.toggle('full'); sought = null; } } },
   plan() { if (small.matches) { at.Setup = 0; return go(2, 'Setup'); } addEventListener('hashchange', () => $('#pl-goal').focus(), { once: true }); location.hash = 'plan'; },
   go(b) { go(+b.dataset.tab, b.dataset.seg); },
-  seg(b) { go(+b.dataset.tab, b.dataset.seg); },
-  step(b) { at[b.dataset.key] = +b.dataset.n; panel(pageAt()); },
+  seg(b) { sought = null; go(+b.dataset.tab, b.dataset.seg); },
+  step(b) { sought = null; at[b.dataset.key] = +b.dataset.n; panel(pageAt()); },
   hold(b) { const D = day(b.dataset.d); D.hold = !D.hold; save(); render(); },
   foodtab(b) { food.tab = b.dataset.tab; render(); },
   recipe(b) { food.see = Object.keys(RECIPES)[b.dataset.n]; food.part = 'Ingredients'; render(); },
@@ -544,14 +570,14 @@ document.addEventListener('input', e => {
   if (el.form?.id === 'plan-form') return planDraft = Object.fromEntries(new FormData(el.form));
   if (bind === 'note') day(el.dataset.d)[bind] = el.value; else if (bind === 'letter') S.letter = el.value;
   else if (why) S.why[why][n] = el.value; else if (reward) S.rewards[reward] = el.value; else return;
-  save();
+  save(true);
 });
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.lift) return logLift(el.dataset.lift, +el.dataset.set);
   if (el.dataset.t) {
     const was = state().phase;
-    setGoal(S, el.dataset.d, el.dataset.t, el.checked); just = el.checked ? el.dataset.t : '';
+    setGoal(S, el.dataset.d, el.dataset.t, el.checked); if (el.dataset.t === 'water' && el.dataset.d === today) byHand = { d: today, on: el.checked }; just = el.checked ? el.dataset.t : '';
     return commit(was);
   }
   if (el.dataset.bind === 'start') { if (el.value >= today) { S.start = el.value; save(); render(); } return; }
@@ -577,7 +603,7 @@ document.addEventListener('submit', e => {
   save(); render(); toast('Numbers saved.');
 });
 if (location.hash === '#proof') location.hash = '#diary';
-addEventListener('hashchange', () => { picked = seen = dayAt = null; render(true); if (small.matches && ROUTE[tab()]) go(...ROUTE[tab()]); });
+addEventListener('hashchange', () => { picked = seen = dayAt = null; seek(); render(true); if (small.matches && ROUTE[tab()]) go(...ROUTE[tab()], !!sought); toSought(); });
 small.addEventListener('change', () => { $('#nav').innerHTML = ''; render(true); });
 roomy.addEventListener('change', () => { if (small.matches) render(); });
 addEventListener('storage', e => { if (e.key === KEY && !demo) meet(); });   // second tab open
@@ -587,13 +613,16 @@ const beat = () => { const d = iso(now()); if (d !== today) { today = d; dayAt =
 setInterval(beat, 1000); document.addEventListener('visibilitychange', beat);
 
 demo?.mount((state) => { S = use(state); Object.assign(food, { tab: 'Lunch', see: null, page: 0 }); picked = seen = split = null; choice = {}; for (const k in at) delete at[k]; today = iso(now()); render(true); });
-render();
-if (small.matches && ROUTE[tab()]) go(...ROUTE[tab()]);
+seek(); render();
+if (small.matches && ROUTE[tab()]) go(...ROUTE[tab()], !!sought);
+toSought();
 if (!demo) {
   loadPics().then(syncPics).then(() => { if (!document.activeElement?.matches('textarea,input')) render(); }).catch(e => console.warn('pictures', e));
   const newAim = () => { const a = readAim(); if (a.kcal === aim.kcal && a.p === aim.p) return; aim = a; redraw(); };
   addEventListener('storage', e => { if (e.key === FOOD) newAim(); });   // changed in Food in another tab
   addEventListener('lifeos:synced', e => { if (e.detail.key === 'food' && e.detail.changed) newAim(); if (e.detail.key !== 'habits') return; if (!meet() && waiting) redraw(); });
+  // Water that came from another device, once both texts have been checked. Only in the window being looked at: two that write at the same moment cannot see each other.
+  addEventListener('lifeos:synced', () => { if (document.hidden || full || today !== iso(new Date()) || !LifeOS.fresh('food') || !LifeOS.fresh('habits')) return; meet(); const both = pour(larder(), structuredClone(S), today); if (both?.food || both?.habits) save(); });
   // Kept by the browser while Today was open, this page hears nothing of the goals ticked there. Its next save would undo them.
   const again = () => { if (!document.hidden) meet(); };
   addEventListener('pageshow', again); document.addEventListener('visibilitychange', again);
