@@ -1,0 +1,37 @@
+/* Shared by every page: the fonts, the bar, the sync notice and the sidebar. The colours are written out because Food has their own names for them. */
+@font-face{font-family:Grotesk;font-weight:300 800;font-display:swap;src:url(/habits/grotesk.woff2) format("woff2")}
+@font-face{font-family:Typed;font-display:swap;src:url(/habits/courier.woff2) format("woff2")}
+@font-face{font-family:LED;font-display:block;src:url(/habits/led.woff2) format("woff2")}
+:root{--los:calc(45px + env(safe-area-inset-top,0px));--bar:var(--los)}
+body{padding-top:var(--los)!important}
+#los{position:fixed;z-index:35;inset:0 0 auto;min-height:var(--los);display:flex;flex-wrap:wrap;justify-content:center;box-sizing:border-box;padding:env(safe-area-inset-top,0px) max(4px,env(safe-area-inset-right,0px)) 0 max(4px,env(safe-area-inset-left,0px));background:#10100f;color:#98958d;border-bottom:1px solid #3a3936;font:500 14px/1 Grotesk,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em}
+#los a{display:grid;place-items:center;height:44px;padding:0 18px;color:inherit;text-decoration:none;white-space:nowrap;transition:color .15s}
+/* On a phone the six share the whole width. Zoomed to 200% they stand in two rows, so none is out of reach, also on a page that is wider than the screen. */
+@media(max-width:519px){#los a{flex:1;min-width:max-content;padding:0}}
+@media(max-width:340px){#los a{letter-spacing:-.02em}}
+@media(max-width:319px){:root{--los:calc(89px + env(safe-area-inset-top,0px))}#los{flex-wrap:wrap;right:auto;width:100vw}#los a{flex-basis:30%}}
+#los a[aria-current]{color:#eceae4;box-shadow:inset 0 -3px #c8301f}
+@media(hover:hover){#los a:hover{color:#eceae4}}
+#los a:focus-visible{outline:2px solid #eceae4;outline-offset:-2px}
+/* Shown only while this device has changes the server has not confirmed. */
+#los i{display:none;position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:2px;background:#eceae4;color:#10100f;font-style:normal;line-height:1.2;white-space:nowrap}
+[data-unsynced] #los i{display:block}[data-unsynced] body{padding-top:calc(var(--los) + 28px)!important}
+#los.body{background:#283339;color:#8fa0a8;border-color:#ffffff1a;font-family:Figtree,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:600}
+#los.body a[aria-current]{color:#f2f5f6;box-shadow:none}
+
+/* No ring after a press by mouse or finger (shell.js). Fields keep theirs. */
+[data-pressed] :is(#_ #_ #_,button,a,summary,[tabindex]):not(input,select,textarea):focus-visible{outline:0!important}
+
+/* On a wide screen the home pages and Food get a sidebar in place of the bar. #los stays for the sync notice. */
+#side{display:none}
+@media(min-width:1000px){
+:root:has(#side){--los:env(safe-area-inset-top,0px)}#los:is(.home,.food){pointer-events:none;background:none;border:0;min-height:0;padding:0;top:4px}#los:is(.home,.food) a{display:none}
+body:has(#side){padding-left:212px}
+#side{display:flex;flex-direction:column;position:fixed;z-index:35;inset:0 auto 0 0;width:212px;overflow:auto;box-sizing:border-box;padding:28px 0;background:#10100f;color:#98958d;border-right:1px solid #3a3936;font:500 16px/1.45 Grotesk,"Helvetica Neue",Arial,sans-serif}
+#side a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 24px;color:inherit;text-decoration:none;transition:color .15s}#side a[aria-current]{color:#eceae4;box-shadow:inset 3px 0 #c8301f}@media(hover:hover){#side a:hover{color:#eceae4}}#side a:focus-visible{outline:2px solid #eceae4;outline-offset:-2px}
+#side svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}#side p{margin:24px 24px 6px;font-size:14px;font-weight:400}
+/* Only for a mouse, so not on an iPad. */
+#side button{display:none}@media(hover:hover) and (pointer:fine){#side button{display:block;align-self:start;margin-top:auto;min-height:44px;padding:0 24px;border:0;background:none;color:inherit;font:inherit;font-size:14px;font-weight:400;cursor:pointer}#side button:hover{color:#eceae4}#side button:focus-visible{outline:2px solid #eceae4;outline-offset:-2px}}
+}
+@media(prefers-contrast:more){#los:not(.body),#side{color:#eceae4;border-color:#98958d}}
+@media(prefers-reduced-motion:reduce){#los a,#side a{transition:none}}

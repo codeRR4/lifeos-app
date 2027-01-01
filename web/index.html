@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>LifeOS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="modulepreload" href="/habits/anatomy.js">
+<!-- In the head so the first picture already has the day in it. -->
+<script type="module" src="/app.js" blocking="render"></script>
+</head>
+<body>
+<main id="main" tabindex="-1"></main>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<dialog id="when"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

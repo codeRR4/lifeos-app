@@ -1,0 +1,76 @@
+{
+  "name": "lifeos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && node desktop/pages.mjs",
+    "start": "npm run build && electron .",
+    "app": "npm run build && electron-builder --publish never"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1",
+    "tsdav": "^2.5.3"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "chart.js": "4.4.1",
+    "html5-qrcode": "2.3.8",
+    "tailwindcss": "3.4.17",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "version": "1.0.0",
+  "description": "Your day in order: calendar, reminders, food, habits and diary, on your own computer.",
+  "author": "codeRR4",
+  "license": "MIT",
+  "main": "desktop/main.mjs",
+  "build": {
+    "appId": "io.github.coderr4.lifeos",
+    "productName": "LifeOS",
+    "files": [
+      "dist",
+      "!dist/login",
+      "api",
+      "lib",
+      "desktop/main.mjs",
+      "LICENSE",
+      "licences"
+    ],
+    "electronLanguages": [
+      "en"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": "universal"
+        }
+      ],
+      "artifactName": "LifeOS.dmg",
+      "icon": "web/icon-512.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "To read a barcode or photograph a meal in Food."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "web/icon-512.png"
+    },
+    "nsis": {
+      "artifactName": "LifeOS-Setup.exe"
+    },
+    "directories": {
+      "output": "release"
+    }
+  }
+}

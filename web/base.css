@@ -1,0 +1,31 @@
+/* The look of every page, taken from Habits: near-black, bone, one red, square corners, real materials. Habits and the home pages load it before their own styles. The fonts are named in shell.css. */
+/* One rule for type: the app speaks in Grotesk, the owner's own words are typed. */
+:root{color-scheme:dark;--bg:#10100f;--ink:#eceae4;--soft:#98958d;--line:#3a3936;--low:#1b1b19;--red:#c8301f;--hot:#e5412f;--g:clamp(16px,2.2vw,32px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Grotesk,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}h1,h2,h3,b,strong{font-weight:500}h2{font-size:24px;line-height:1.15;letter-spacing:-.01em}h3{font-size:16px}
+ul,ol{padding-left:1.1em}p{text-wrap:pretty;max-width:66ch}a{color:inherit;text-underline-offset:3px}
+.hand{font-family:Typed,"Courier New",monospace;line-height:1.5}.big{font-size:24px;line-height:1.3}
+button,input,textarea{font:inherit;color:inherit}
+button,.btn{cursor:pointer;justify-self:start;min-height:44px;border-radius:2px;border:1px solid var(--line);background:none;padding:9px 16px;transition:transform .12s,background-color .15s,color .15s}
+button:active,.btn:active{transform:scale(.97)}@media(hover:hover){button:hover,.btn:hover{background-color:#ffffff14}.go:hover{background-color:#fff}.alarm:hover{background-color:var(--hot)}}
+.go{background:var(--ink);color:#10100f;border-color:var(--ink)}.alarm{background:var(--red);border-color:var(--red);color:#fff}
+input:not([type=checkbox],[type=file],[type=range]),textarea{width:100%;min-height:44px;border:0;border-bottom:1px solid var(--soft);border-radius:0;background:var(--low);padding:10px 12px}
+textarea{display:block;min-height:112px;resize:vertical;field-sizing:content;font-family:Typed,monospace}::placeholder{color:#8a877f;opacity:1}
+.soft{color:var(--soft)}
+input[type=checkbox]{appearance:none;width:44px;height:44px;margin:0;cursor:pointer;display:grid;place-items:center start;font:500 20px/1 Typed,monospace;color:var(--ink)}
+input[type=checkbox]::before{content:"[ ]";white-space:pre}input[type=checkbox]:checked::before{content:"[×]"}
+.red{--c:#c23a2b;--t:#fff}.blue{--c:#2c55b8;--t:#fff}.yellow{--c:#f0c33c;--t:#17150c}.green{--c:#2b7550;--t:#fff}.white{--c:#efe9dc;--t:#17150f}.black{--c:#4a4843;--t:#fff}.rust{--c:#efe9dc;--t:#fff}
+.tab,.sheet,.entries{background:var(--c) url(/habits/paper.webp) center/960px;background-blend-mode:multiply}
+.rust .tab,.rust .entries{background:linear-gradient(#1b0b06a6,#1b0b06a6),url(/habits/rust.webp) center/960px}
+.tab{justify-self:start;display:inline-block;font-weight:500;padding:9px 40px 7px 22px;clip-path:polygon(0 100%,10px 7px,14px 2px,20px 0,calc(100% - 34px) 0,calc(100% - 28px) 2px,calc(100% - 23px) 7px,100% 100%);margin-bottom:-1px}
+.folder{color:var(--t);gap:0!important}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}main:focus{outline:0}
+/* The year grid and the body figure (apps/habits/progress.js), in Habits and on Today. */
+.yr{display:grid;gap:5px;font-size:14px;color:var(--soft)}.yr :is(p,div){display:grid;grid-template-columns:40px repeat(31,minmax(0,1fr));column-gap:3px;max-width:none}
+.yr p span{grid-column:calc(var(--d) + 1)/span 2;line-height:1.2}.yr div{height:var(--row,44px);align-items:end}.yr div span{line-height:1}
+.yr i{grid-row:1;grid-column:calc(var(--d) + 1);height:100%;--on:#827e75;--off:#262623;background:repeating-linear-gradient(0deg,#0000 0 calc(100%/var(--of) - 1px),var(--bg) 0 calc(100%/var(--of))),linear-gradient(0deg,var(--on) calc(var(--n)/var(--of)*100%),var(--off) 0)}
+.yr .full{background:url(/habits/steel.webp) calc(var(--d)*-19px) 0/960px 100%}.yr .now{--on:var(--hot);--off:#5a1a12}
+.yr .later{background:linear-gradient(var(--line),var(--line)) bottom/100% 2px no-repeat}.yr .held{background:linear-gradient(var(--soft),var(--soft)) center/100% 2px no-repeat}
+.yr .at{outline:2px solid var(--ink);outline-offset:1px}
+.scratch{mix-blend-mode:multiply;opacity:.3;pointer-events:none}

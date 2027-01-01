@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Habits</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar"><b>LifeOS</b></header>
+<div id="timer" role="timer"><svg viewBox="-60 -60 120 120" aria-hidden="true"><circle r="57" class="case"/><g id="ticks"></g><circle r="37" class="arc" id="arc" pathLength="1440" transform="rotate(-90)"/><path d="M0 9V-45" class="hand" id="hand"/><path d="M0 13V-49" class="sec" id="sec"/><circle r="4.500" class="hub"/></svg><b aria-hidden="true"><i>88:88:88</i><span id="led">--:--:--</span></b><span id="until"></span></div>
+<div id="hero" role="region" aria-label="Your run"></div>
+<main id="main" tabindex="-1"></main>
+<div id="pager" role="main"><div></div><div></div><div></div></div>
+<nav id="nav" aria-label="Sections"></nav>
+<dialog id="slip" aria-labelledby="slip-title"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

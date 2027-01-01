@@ -1,0 +1,154 @@
+/* The food tracker in the look of Habits (base.css), laid over the older styles inside apps/food. `:is(#_,…)` only raises a rule above those older layers. No boxes: space, size and timber do the work. */
+:root{--font:Grotesk,"Helvetica Neue",Arial,sans-serif;--text:var(--ink);--fill:var(--low);--empty:#262623;--late:#ff7a66;--big:clamp(80px,25vw,136px)}
+@media(min-width:1000px){:root{--big:clamp(136px,13vw,200px)}}
+@media(prefers-contrast:more){:root{--soft:var(--ink);--line:#98958d}}
+html{background:var(--bg)}html body[class]{background:none;color:var(--text);font:16px/1.45 var(--font);font-variant-numeric:tabular-nums}
+html body[class] *{font-family:inherit}
+/* The macro and calorie colours are plain hex because the Trends charts read them. */
+html body.dark-mode{--ds-font:var(--font);--ds-calories:#c98f55;--ds-protein:#7d9cf0;--ds-carbs:#f0c33c;--ds-fat:#4fa67a;--ds-orange:var(--ink);--ds-on:var(--ink);--ds-on-inverse:var(--bg);--ds-page:var(--low);--ds-surface:var(--low);--ds-text:var(--ink);--ds-muted:var(--soft);--ds-tint:var(--fill);--ds-track:var(--empty);--ds-line:var(--line);--ds-bad:var(--late);
+--background:var(--bg);--card:var(--low);--foreground:var(--ink);--muted-fg:var(--soft);--input:var(--fill);--muted:var(--fill);--border:transparent;--border-strong:transparent;--ring:var(--ink);
+--accent-50:236 234 228;--accent-100:236 234 228;--accent-200:236 234 228;--accent-300:236 234 228;--accent-400:236 234 228;--accent-500:236 234 228;--accent-600:236 234 228;--accent-700:236 234 228;--accent-800:236 234 228;--accent-900:236 234 228}
+/* Two weights, as in Habits: names, numbers and headings are 500. */
+body :is(#_,*){font-weight:400!important}
+:is(#_ #_,h1,h2,h3,h4,.ds-num,.td-label,.tr-label,.td-meal span,#foodTabs [aria-current],[aria-selected=true],[aria-pressed=true],.font-extrabold,.nf-title){font-weight:500!important}
+
+/* Page: the same width, edges and head as Today */
+html body[class] :is(header,main){max-width:1240px;margin:0 auto;padding:20px var(--g) 0}
+html body[class] main{padding:28px var(--g) calc(48px + env(safe-area-inset-bottom,0px))}
+:is(#_,header){background:none!important}
+.fd-top{display:flex;justify-content:space-between;align-items:start}
+html body[class] .fd-top h1{font-size:40px;line-height:1;letter-spacing:-.04em}
+#btnAddFood{width:44px;height:44px;display:grid;place-items:center;border-radius:2px;background:var(--ink);color:var(--bg)}
+#btnAddFood svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}
+@media(hover:hover){#btnAddFood:hover{background:#fff}}
+.fd-day{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);margin-top:-8px}
+#dateNav{display:flex;align-items:center;gap:0;margin-left:-15px}#dateNav button{min-height:44px;color:inherit!important;font-size:14px!important}#dateNav button[aria-label]{width:44px}#btnTodayDate{padding:0}
+#btnPrevDay{margin-right:-8px}#btnNextDay{margin-left:-8px}
+
+/* One of several: words, with the red line under the one that is on */
+#foodTabs{display:flex;gap:24px;margin-top:8px}:is(#_ #_ #_ #_,#foodTabToday){min-width:0!important;position:relative}#foodTabToday::before{content:"";position:absolute;inset:0 -7px}
+:is(#_ #_ #_,#foodTabs button,#loggerModalTabsBar button,[id^=filterMicro],[id^=btnTrendRange]){flex:none;min-height:44px;min-width:44px;padding:0 2px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--soft)!important;font-size:16px!important}
+:is(#_ #_ #_ #_,#foodTabs [aria-current],#loggerModalTabsBar [aria-selected=true],[id^=filterMicro].bg-gray-900,[id^=btnTrendRange][aria-pressed=true]){color:var(--ink)!important;box-shadow:inset 0 -3px var(--red)!important}
+:is(#loggerModalTabsBar,.no-scrollbar){gap:24px!important}
+
+/* Buttons */
+button{border:0;justify-self:auto}
+.ds-pill,.ds-btn,.nf-chip,.td-water-add{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:2px;background:none;color:inherit;box-shadow:none;font-size:14px}
+:is(#_,[id^=quickTab]),:is(#_,.bg-gray-900,.bg-gray-800,.bg-emerald-600,.bg-rose-600,.bg-sky-600,.bg-purple-600).text-white,:is(#_ #_,button.bg-gray-100,button.bg-gray-50\/80,label.bg-emerald-50,a.bg-gray-100,button.bg-emerald-50,button.bg-white,button.bg-amber-50){background:none!important;color:inherit!important;border:1px solid var(--line)!important;border-radius:2px!important;box-shadow:none!important}
+:is(#_ #_,[id^=quickTab]).bg-gray-900,.ds-pill[aria-pressed=true]{border-color:var(--ink)!important}
+:is(#_ #_,.rounded-full,.ds-btn,label[for^=input],#mealSheetClose){border-radius:2px!important}.ds-btn{font-size:16px!important}.td-pills .ds-pill{min-height:44px}
+.ds-pill{color:var(--text)!important}.ds-pill--outline,.ds-pill--page,.ds-pill--tint{box-shadow:none}
+:is(#_ #_,#btnSaveAllGoals,#btnUnifiedSearch,#btnLookupBarcode,#btnAnalyzePhotoAI,#btnAddCustomFoodSubmit,.nf-log,#workoutModal .bg-emerald-600,#btnSaveWorkoutBurn){background:var(--ink)!important;color:var(--bg)!important;border:1px solid var(--ink)!important;border-radius:2px!important}
+:is(#_ #_,[id^=btnClose],#mealSheetClose){border:0!important;background:none!important;color:var(--ink);min-width:44px}
+@media(hover:hover){:is(#_ #_,.ds-pill,.ds-btn,.nf-chip,.td-water-add,a.bg-gray-100,button.bg-gray-100):hover{background:#ffffff14!important}}
+
+/* Nothing sits in a box. Each hidden section above still counted for a gap. */
+html body main>section{margin-top:0!important}
+.ds-panel,.ios-card,.rounded-2xl,.rounded-xl,.rounded-lg,.rounded-3xl{border-radius:0!important;color:var(--text)}
+html body main :is(.ds-panel,.ios-card),html body .ds-panel[class*=ds-bg-]:not(dialog){background:none;padding:0;box-shadow:none;border:0}
+html body[class] main>section:not(#tab-today,.hidden){display:grid;gap:44px}html body[class] main>section:not(#tab-today)>*{margin-block:0!important}#trendKpiHero{gap:32px 16px}
+:is(#macroFullListContainer,#microFullListContainer,#topFoodsListContainer){column-gap:32px}:is(#_ #_,#topFoodsListContainer>*,#nutrientGapSuggestionsBox *){background:none!important}:is(#_ #_ #_,button[onclick*=nutrientGapSuggestionsBox]){min-width:44px!important;min-height:44px!important}
+.ds-goal select{text-overflow:ellipsis}
+:is(#_,.ds-num,#microCompletenessScore){letter-spacing:-.03em;line-height:1;font-variant-numeric:lining-nums proportional-nums}
+:is(#_,main .ios-card .bg-gray-50:not(button[onclick*=Filter])){background:none!important;border:0!important;box-shadow:none!important;padding:8px 0!important}
+:is(#_,main .border-b,main .border-t){border-color:transparent!important}
+:is(#_,main .bg-gradient-to-r){background:none!important;border:0!important;padding:0!important}
+
+/* A run of bars: timber for what is eaten, water for water, empty until then */
+.ds-bar,:is(#_,main .h-2\.5){height:16px!important;border-radius:0!important;background:var(--empty)!important;-webkit-mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px);mask:repeating-linear-gradient(90deg,#000 0 10px,#0000 10px 13px)}
+.ds-bar>b,:is(#_,main .bar-transition){border-radius:0!important;background:#b98350 url(/habits/timber.webp) 0/480px auto!important}
+#waterProgressBar{background:#2b4a5c url(/habits/water.webp) 0/480px auto!important}
+:is(#_ #_,main .bar-transition[style*=ds-bad]){background:var(--hot)!important}
+
+/* The day: numbers on the left, meals beside them once there is room */
+#tab-today:not(.hidden){gap:36px 16px}
+.td-label,.tr-label,.ds-goal-label{letter-spacing:0}.td-label,.tr-label{font-size:16px!important}
+.td-cal>.td-cal-main>.td-label{color:var(--soft)}
+.td-cal-row{align-items:baseline;margin-top:0}.td-cal-row :is(#_,.ds-num){font-size:var(--big);letter-spacing:-.065em;line-height:.8;margin:.12em 0 .06em -.04em}
+.ds-panel .td-of{font-size:24px;letter-spacing:-.01em;padding:0;color:inherit}
+.td-bars{gap:0;height:clamp(56px,7vw,88px);margin:20px 0 16px;background:#b98350 url(/habits/timber.webp) 0/480px auto}
+.td-bars i{border-radius:0;background:var(--empty);border-right:3px solid var(--bg);box-shadow:none!important}
+.td-bars i.on{background:none}.td-bars i.over{background:var(--hot)}
+.td-bars i.bonus{background:repeating-linear-gradient(135deg,#55534e 0 1.5px,var(--empty) 1.5px 5px)}.td-bars i.bonus-on{background:repeating-linear-gradient(135deg,#0000 0 3px,var(--bg) 3px 4.5px)}
+.td-bars i.gap{margin-left:0;border-left:6px solid var(--bg)}.td-bars i:last-child{border-right:0}
+#burnPill::after{content:none}.td-pills .ds-pill--solid{border:0;padding:0 8px 0 0;background:none}
+.td-tile{min-height:0;justify-content:start}.td-goal,.tr-unit,.td-see{color:var(--soft)}.td-tile .ds-bar,.td-water .ds-bar{margin-top:10px}
+.td-water{align-items:end;gap:16px}.td-micros{justify-content:start;gap:8px}
+.td-list{grid-column:1/-1}.td-list h2{margin-bottom:8px}
+.td-meal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border-radius:0;background:none!important;color:inherit;box-shadow:none}
+.td-meal span{font-size:16px;white-space:normal}.td-meal small{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-meal strong{margin:0;font-size:14px;letter-spacing:0;color:var(--soft)}
+/* A meal and, beside it, Log for the usual foods or its Undo. On a very narrow screen the button goes under the meal. */
+.td-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}.td-row .td-meal{flex:1 1 160px;width:auto}.td-row .ds-pill{min-width:68px}
+.td-meal .td-usual{display:flex;flex-wrap:wrap;column-gap:4px;white-space:normal}.td-usual b{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media(hover:hover){.td-meal:hover span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}}
+.td-water-add,.ds-panel .td-water-add.is-undo{background:none;color:inherit;box-shadow:none}
+@media(min-width:860px){html body[class] header{padding-top:28px}
+#tab-today:not(.hidden){grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2.4fr);grid-template-rows:auto auto 1fr}#tab-today .td-cal{grid-column:1/4}.td-list{grid-area:1/4/span 3;margin-left:clamp(16px,3vw,48px);align-self:start}}
+
+/* Status is said in words and in the one warm red. Everything else is bone or grey. */
+:is(#_,.text-rose-500,.text-rose-600,.text-rose-700,.text-rose-800){color:var(--ds-bad)!important}
+:is(#_,[class*=text-amber-],[class*=text-orange-],[class*=text-green-],[class*=text-purple-],[class*=text-yellow-],[class*=text-sky-],.text-emerald-600:not(button),.text-emerald-700:not(button)):not(button){color:var(--soft)!important}
+:is(#_ #_,#loggerMealSelect,label[for^=custom]){color:var(--text)!important}
+:is(#_,.bg-rose-50,.bg-rose-100,.bg-amber-50,.bg-amber-100,.bg-amber-200,.bg-purple-50):not(button){background:var(--fill)!important;border-color:transparent!important}
+
+/* Five sizes, the same as Today: 14 small, 16 text, 24 headings, 40 numbers, and the big one */
+:is(#_,.text-xs,.text-sm,.text-\[9px\],.text-\[10px\],.text-\[11px\],.nf-sub,.nf-muted,.nf-macros dt,.nf-chip,.nf-size button,.nf-warn,.nf-more summary,.td-goal,.td-see,.tr-unit,.ds-pill,.ds-goal-label,#nfOffline):not(input,select){font-size:14px!important}
+:is(#_,.text-base,.nf-unit,.nf-log,.nf-macros dd,main h3.text-sm,.ios-card .font-extrabold.text-xs){font-size:16px!important}#mealSectionsContainer [data-uid]>.min-w-0>div:first-child{font-size:16px}
+:is(#_,input,select,textarea,.ds-panel .ds-field){font-size:16px!important;letter-spacing:0!important}
+:is(#_ #_,.text-lg,.text-xl,.nf-title,#loggerModalTitle,.td-sheet-head h2,#mealSheetClose,.ds-goal-num,.td-list h2,main h2.text-base,main .ios-card h3.text-base){font-size:24px!important;line-height:1.15!important;letter-spacing:-.01em!important}
+:is(#_,.text-2xl,.text-3xl,.td-big,.td-water-num .ds-num,.td-micros .ds-num,.tr-val .ds-num,.nf-num){font-size:40px!important;line-height:1!important}
+
+/* Fields, as in Habits: a line to write on */
+:is(#_,input,textarea)::placeholder{color:var(--soft)!important;opacity:1}#inputBodyWeight{width:112px;flex:none}#btnSaveWeight{flex:none;padding:0 16px!important}#inputBodyWeight+span{flex:none}
+:is(#_ #_,body input:not([type=checkbox],[type=range],[type=file]),body select,body textarea){min-height:44px;padding:0 12px!important;border:0!important;border-bottom:1px solid var(--soft)!important;border-radius:0!important;background-color:var(--fill)!important;color:var(--text)!important}:is(#_ #_,textarea){padding:10px 12px!important}
+:is(#_ #_ #_,[role=dialog],dialog) :is(input:not([type=checkbox],[type=range],[type=file]),select,textarea){background-color:var(--bg)!important}
+/* Portion fields at full size, so they can be tapped. Never under 16px, because iPhones zoom in on anything smaller. */
+:is(#_ #_ #_,#mealSectionsContainer [id^=entryPortion_]){height:44px!important;min-height:44px!important;margin:0!important;transform:none!important;padding:0 10px!important;font-size:16px!important}
+:is(#_ #_ #_,#mealSectionsContainer input[id^=entryPortion_]){width:72px!important}:is(#_ #_ #_,#mealSectionsContainer select[id^=entryPortion_]){width:min(190px,100vw - 222px)!important}
+/* The rows of the food picker: no inner edge, and the portion keeps to one line */
+#loggerModalSheet .pl-3{padding-inline:0}#loggerModalSheet .px-3{padding-inline:0}#loggerModalSheet :is(#_ #_ #_,[data-portion-picker] input){width:64px!important}#loggerModalSheet [data-portion-picker]{flex:1}#loggerModalSheet .nf-actions [data-portion-picker]{flex:1 1 100%}#loggerModalSheet [data-portion-picker]~button{padding-inline:8px!important}
+/* Safari always draws the small arrows of a number field, and in a field this narrow they cover the digits. The arrow keys still work. */
+[data-portion-picker] input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#loggerModalSheet :is(#_ #_ #_,[data-portion-picker] input){flex:none;padding-inline:6px!important}
+#mealSectionsContainer [data-uid] button{min-width:44px;min-height:44px}
+@media(hover:hover){#mealSectionsContainer [data-uid] button:hover{background:#ffffff14}}
+#microGoalsFormGrid{align-items:end}#microGoalsFormGrid label{white-space:normal}
+
+/* Pop-ups: solid, with a thin edge */
+:is(#_ #_,#loggerModalSheet,#workoutModal>div,#nutrientDetailModal>div,.td-sheet-panel,#waterSheet){background:var(--low)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:2px!important;box-shadow:none!important}
+:is(#_ #_,#loggerModal,#workoutModal,#nutrientDetailModal,.td-scrim){background:#080807cc!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}#waterSheet::backdrop{background:#080807cc}
+@media(max-width:639px){:is(#_ #_ #_,#loggerModalSheet,.td-sheet-panel,#waterSheet){border-width:1px 0 0!important;border-radius:0!important}}
+.td-sheet-panel{padding-inline:20px}
+#mealSectionsContainer .ios-card{background:none;padding:0}#mealSectionsContainer .py-2\.5{padding-inline:0}.td-sheet-head{padding-inline:0}
+/* Boxes and buttons inside a pop-up */
+:is(#_ #_,:is(#nutrientDetailModal) :is(.bg-gray-50,.bg-emerald-50\/70)){background:var(--bg)!important;border-color:transparent!important}
+:is(#_ #_ #_,#mealSheet,#loggerModal,#workoutModal,#nutrientDetailModal,#waterSheet) button{min-height:44px!important;min-width:44px!important}
+#mealSectionsContainer *{border-color:transparent!important}
+#loggerModal .rounded-2xl.bg-gray-50,#loggerModalTabsBar{border-radius:0!important;background:none!important;border:0!important;box-shadow:none!important}
+#loggerModalTabsBar{flex:none;scroll-padding-inline:20px}@media(min-width:375px) and (max-width:639px){:is(#_ #_,#loggerModalTabsBar){gap:14px!important;padding-right:16px!important;-webkit-mask:none!important;mask:none!important}}
+#loggerModalSheet .border-b{border-color:transparent!important}
+#toastBanner{top:max(76px + env(safe-area-inset-top,0px),var(--los) + 12px);border-radius:2px;background:var(--ink);color:var(--bg);font-size:16px}
+
+/* Labels stay on one line. Buttons that hold a description still wrap. */
+button:not(.text-left,.ds-panel,.td-cal-main,.td-water-add,.td-meal),.ds-btn,label[for^=input]{white-space:nowrap}
+#tab-micros .flex.items-center.gap-3{flex-wrap:wrap}
+@media(max-width:374px){#foodTabs{gap:16px}.td-micros :is(#_ #_ #_,.ds-num),.td-tile :is(#_ #_ #_,.td-big){font-size:24px!important}.tr-val{flex-direction:column;gap:0}#inputBodyWeight{min-width:0}}
+/* Keyboard focus is always visible, file pickers included */
+:is(#_ #_,input,select,textarea,button,a,summary,[tabindex]):focus-visible{outline:2px solid var(--ink)!important;outline-offset:2px!important}
+input[type=file].hidden{display:block!important;position:absolute;width:1px;height:1px;min-height:0;padding:0!important;opacity:0;overflow:hidden}
+label:has(+input[type=file]:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+/* Barcodes and keys: a slashed zero is never read as an O */
+.code,.font-mono,#inputManualBarcode{font-variant-numeric:slashed-zero tabular-nums!important}
+#nfOffline{border-radius:2px;box-shadow:none}#nfOffline .nf-off-dot{background:var(--text);box-shadow:none}
+label[for=inputImportJson]{display:inline-flex;align-items:center;min-height:44px}
+/* Pop-ups leave as gently as they arrive. The water sheet is fixed in place, because a closing dialog has already left the top layer in Safari. */
+#waterSheet{position:fixed;inset:0;z-index:60}
+:is(#workoutModal,#nutrientDetailModal,#mealSheet,#waterSheet){transition:opacity .18s ease-out,display .18s allow-discrete,overlay .18s allow-discrete}
+:is(#workoutModal,#nutrientDetailModal).hidden,#mealSheet[hidden],#waterSheet:not([open]){opacity:0;pointer-events:none}
+@starting-style{:is(#workoutModal,#nutrientDetailModal,#mealSheet,#waterSheet){opacity:0}}
+/* The drawn icons, in the line of Today's own */
+.ic{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;fill:none;stroke:currentColor;stroke-width:1.5}button[id^=btnClose] .ic,#mealSheetClose .ic{width:20px;height:20px}
+summary .ic{transition:transform .2s}[open]>summary .ic{transform:rotate(180deg)}html body[class] summary{min-height:44px;display:flex;align-items:center;list-style:none}summary::-webkit-details-marker{display:none}
+/* A row of choices that runs on fades out in the space beside it, so nothing is cut off hard */
+:is(#_,.no-scrollbar){margin-inline:-16px;padding-inline:16px 40px!important;scroll-padding-inline:16px 40px;-webkit-mask:linear-gradient(90deg,#0000,#0003 4px,#000c 12px,#000 16px calc(100% - 40px),#000c calc(100% - 28px),#0003 calc(100% - 10px),#0000);mask:linear-gradient(90deg,#0000,#0003 4px,#000c 12px,#000 16px calc(100% - 40px),#000c calc(100% - 28px),#0003 calc(100% - 10px),#0000)}
+:is(#_,#loggerModalTabsBar){margin-inline:0;padding-left:20px!important}

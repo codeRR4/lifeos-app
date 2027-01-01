@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Set up, LifeOS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10100f">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/shell.css">
+<style>
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}}/* FADE in build.mjs */
+:root{--los:env(safe-area-inset-top,0px)}[hidden]{display:none!important}main{max-width:760px}
+header{display:grid;gap:8px;justify-items:start}.home{display:inline-grid;align-content:center;min-height:44px}
+.btn{display:inline-grid;align-content:center;max-width:100%;margin-top:8px;text-decoration:none;overflow-wrap:anywhere}
+summary{padding:10px 0}summary>span{flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}summary i{font-style:normal;font-weight:400;font-size:14px;line-height:24px;color:var(--soft)}summary i.set{color:var(--ink)}summary small{flex:0 0 100%;font-size:14px;font-weight:400;color:var(--soft)}
+.in{display:grid;gap:16px;padding:4px 0 36px}ol{display:grid;gap:16px;padding-left:1.6em}form{max-width:440px}
+.saved{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 4px 4px 12px;background:var(--low)}.saved b{flex:1 1 5em;font-weight:400;overflow-wrap:anywhere}.saved button{padding-inline:12px}
+.field{display:grid;gap:4px}.edit{display:grid;grid-template-columns:1fr auto;gap:8px}.edit:has([data-keep][hidden]){grid-template-columns:1fr}
+.do{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.do p{flex:1 1 12em;font-size:14px}.do .bad{color:var(--late)}
+</style>
+</head>
+<body>
+<main id="main">
+<header>
+  <a class="home" href="/">Back to Today</a>
+  <h1>Set up</h1>
+  <p>Everything here is optional. Today, the reminders on Plan, food search, Habits and the diary already work without it. Do the parts in any order, or skip them.</p>
+  <p class="soft">What you save here stays on this computer, locked with a key that only your account on it can use. LifeOS uses each password and key only with the service it belongs to, and never shows it again.</p>
+</header>
+<p class="note" id="lost" role="status" hidden></p>
+<div>
+
+<details><summary><span><b>Calendar</b><i></i><small>Your iCloud events on Today and Plan. You can add and change them there too.</small></span></summary><div class="in">
+  <p>LifeOS needs an app-specific password: a second password that Apple makes for one app. Never use your normal Apple password here.</p>
+  <p>This password also opens your mail and contacts to anyone who has it, so keep it in LifeOS only and do not send it to anybody.</p>
+  <ol>
+    <li>Sign in to your Apple Account.<br><a class="btn" href="https://account.apple.com">Open account.apple.com</a></li>
+    <li>Choose Sign-In and Security, then App-Specific Passwords. If it is not there, turn on two-factor authentication first: a code on your phone when you sign in.</li>
+    <li>Make a new password, name it LifeOS, and copy it.</li>
+    <li>Fill in both fields here and save.</li>
+  </ol>
+  <form data-check="calendar"><div data-name="APPLE_ID" data-mode="email">Email address of your Apple Account</div><div data-name="APPLE_APP_PASSWORD" data-secret>App-specific password</div></form>
+  <p class="soft">If you change your normal Apple password later, Apple cancels this one. Then make a new one and replace it here.</p>
+</div></details>
+
+<details><summary><span><b>Canvas</b><i></i><small>Your school work and when it is due, with your courses and announcements.</small></span></summary><div class="in">
+  <p>LifeOS needs an access token: a long password that Canvas makes for one app. LifeOS only reads with it, but anyone who has it can do what you can do in Canvas. Do not send it to anybody.</p>
+  <ol>
+    <li>Open Canvas in your browser the way you always do.</li>
+    <li>Choose Account, then Settings. Find New access token and press it. If it is not there, your school has turned it off, and Canvas cannot be connected.</li>
+    <li>Write LifeOS as the purpose. If Canvas asks for an end date, choose a late one: after that day you need a new token.</li>
+    <li>Copy the token now, because Canvas shows it only once. Save it here with the address you open Canvas at.</li>
+  </ol>
+  <form data-check="canvas"><div data-name="CANVAS_URL" data-mode="url" data-like="https://canvas.yourschool.edu">Canvas address</div><div data-name="CANVAS_TOKEN" data-secret>Access token</div></form>
+</div></details>
+
+<details><summary><span><b>Weather</b><i></i><small>The sky and the temperature on Today.</small></span></summary><div class="in">
+  <p>Type the town you are in. It goes to Open-Meteo, a free weather service. If you leave it out, Today shows no weather.</p>
+  <form><div data-name="place">Town</div></form>
+</div></details>
+
+<details><summary><span><b>Food from a photo</b><i></i><small>Ask AI in Food guesses calories from a photo or a description.</small></span></summary><div class="in">
+  <p>Gemini, Google’s AI, makes the guess. The photo and your words go to Google, and on its free plan Google may use them to improve its products.</p>
+  <ol>
+    <li>Sign in with a Google account, make an API key and copy it. An API key is a password for one service.<br><a class="btn" href="https://aistudio.google.com/apikey">Open Google AI Studio</a></li>
+    <li>Save it here.</li>
+  </ol>
+  <form><div data-name="GEMINI_API_KEY" data-secret>Gemini API key</div></form>
+</div></details>
+
+<details><summary><span><b>More foods and barcodes</b><i></i><small>A second list of packaged foods, for search and the barcode scanner.</small></span></summary><div class="in">
+  <p>Both already work with Open Food Facts, a free public list. This one, Calorie API, finds some products that are missing there. The foods you search for go to it.</p>
+  <ol>
+    <li>Make an account and copy your API key, which is a password for one service. The free plan has a monthly limit.<br><a class="btn" href="https://calorieapi.com/auth/register">Open calorieapi.com</a></li>
+    <li>Save it here.</li>
+  </ol>
+  <form><div data-name="CALORIE_API_KEY" data-secret>Calorie API key</div></form>
+</div></details>
+
+<details><summary><span><b>More everyday foods</b><i></i><small>Plain foods and home-cooked meals from the United States food database.</small></span></summary><div class="in">
+  <p>LifeOS already has a list of everyday foods. This adds more, with detailed nutrients. The foods you search for go to the USDA, the American food department.</p>
+  <ol>
+    <li>Fill in the form. The API key, a password for one service, comes by email and is free.<br><a class="btn" href="https://fdc.nal.usda.gov/api-key-signup">Open the USDA form</a></li>
+    <li>Save it here.</li>
+  </ol>
+  <form><div data-name="USDA_API_KEY" data-secret>USDA API key</div></form>
+</div></details>
+
+</div>
+</main>
+<script type="module">
+import { api } from '/sync.js';
+const $ = (s, el = document) => el.querySelector(s), all = (s, el = document) => [...el.querySelectorAll(s)], limit = () => ({ signal: AbortSignal.timeout(3e4) });
+for (const a of all('a[href^=https]')) { a.target = '_blank'; a.rel = 'noopener'; }
+
+const LABEL = {};   // name -> its words on this page
+for (const x of all('[data-name]')) {
+  const { name, mode = 'text', like = '' } = x.dataset, words = LABEL[name] = x.textContent; x.className = 'field';
+  x.innerHTML = `<label for="${name}">${words}</label><div class="edit"><input id="${name}" name="${name}" type="${'secret' in x.dataset ? 'password' : 'text'}" inputmode="${mode}" placeholder="${like}" required pattern=".*\\S.*" title="Write something here" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-keep hidden>Cancel<span class="said"> ${words}</span></button></div>
+    <div class="saved" hidden><b></b><button type="button" data-replace>Replace<span class="said"> ${words}</span></button><button type="button" data-remove><span>Remove</span><span class="said"> ${words}</span></button></div>`;
+}
+for (const f of all('form')) f.insertAdjacentHTML('beforeend', `<div class="do"><button>Save</button>${f.dataset.check ? '<button type="button" data-try hidden>Check</button>' : ''}<p role="status"></p></div>`);
+const says = (f, m, bad) => { const p = $('.do p', f); p.className = bad ? 'bad' : ''; p.textContent = m.replace(/\b[A-Z]+(_[A-Z]+)+\b/g, n => LABEL[n] || n); };   // the server says CANVAS_TOKEN where this page says Access token
+
+let set = {};
+const fields = f => all('[data-name]', f), ready = f => fields(f).every(x => set[x.dataset.name]);
+function edit(x, on) {
+  const { name } = x.dataset, i = $('input', x), f = i.form; if (!on) i.value = '';
+  i.disabled = !on; $('.edit', x).hidden = !on; $('.saved', x).hidden = on; $('[data-keep]', x).hidden = !set[name];
+  $('b', x).textContent = name === 'place' ? set.place : 'Saved'; $('.do button', f).hidden = !$('input:enabled', f);
+}
+// A field shows its input until something is saved. What is half typed stays when an answer changes nothing.
+function show(r) {
+  const was = set; set = { ...r.set, place: r.place };
+  for (const x of fields(document)) if (was[x.dataset.name] !== set[x.dataset.name]) edit(x, !set[x.dataset.name]);
+  for (const f of all('form')) {
+    const i = $('summary i', f.closest('details')), done = ready(f), t = $('[data-try]', f);
+    i.textContent = done ? 'Saved' : fields(f).some(x => set[x.dataset.name]) ? 'Not finished' : 'Not set'; i.classList.toggle('set', done); if (t) t.hidden = !done;
+  }
+}
+const put = async body => show(await api('/api/setup', { ...limit(), method: 'PUT', body: JSON.stringify(body) }));
+async function load() {
+  try { show(await api('/api/setup', limit())); $('#lost').hidden = true; }
+  catch (e) { $('#lost').textContent = `${e.message} This page cannot tell what is set now.`; $('#lost').hidden = false; }
+}
+load();
+
+// The answers hold private data, so they are dropped here: only whether one came is shown.
+const CHECK = {
+  calendar: ['It works. LifeOS can read your calendar.', () => `/api/calendar?from=${new Date().toISOString()}&to=${new Date(Date.now() + 7 * 864e5).toISOString()}`],
+  canvas: ['It works. LifeOS can read Canvas.', () => '/api/canvas'],
+};
+async function check(f, saved = '') {
+  const [good, path] = CHECK[f.dataset.check]; says(f, `${saved}Checking`);
+  try { await api(path(), limit()); says(f, saved + good); } catch (e) { says(f, saved + e.message, true); }
+}
+// One thing at a time per part. The buttons are not switched off, so the keyboard keeps its place.
+const busy = async (f, job) => { if (f.ariaBusy === 'true') return; f.ariaBusy = 'true'; try { await job(); } catch (e) { says(f, e.message, true); } f.ariaBusy = 'false'; };
+
+addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target, open = all('input:enabled', f), body = Object.fromEntries(open.map(i => [i.name, i.value.trim()]));
+  busy(f, async () => {
+    says(f, 'Saving'); await put(body);
+    for (const i of open) if (set[i.name]) edit(i.closest('.field'), false);   // one that was replaced was saved before too, so show() saw no change
+    says(f, 'Saved.'); if (f.contains(document.activeElement) || document.activeElement === document.body) $('[data-replace]', open[0].closest('.field')).focus();   // what had the focus is gone
+    if (f.dataset.check && ready(f)) await check(f, 'Saved. ');
+  });
+});
+addEventListener('click', e => {
+  const b = e.target.closest('form button'), x = b?.closest('.field'), f = b?.form; if (!b || f.ariaBusy === 'true') return;
+  if ('try' in b.dataset) busy(f, () => check(f));
+  if ('replace' in b.dataset) { says(f, ''); edit(x, true); $('input', x).focus(); }
+  if ('keep' in b.dataset) { edit(x, false); $('[data-replace]', x).focus(); }
+  if ('remove' in b.dataset) {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.firstChild.textContent = 'Press again to remove'; return; }
+    busy(f, async () => { await put({ [x.dataset.name]: '' }); says(f, 'Removed.'); $('input', x).focus(); });
+  }
+});
+addEventListener('focusout', e => { const b = e.target; if (b.dataset?.sure) { delete b.dataset.sure; b.firstChild.textContent = 'Remove'; } });
+</script>
+</body>
+</html>

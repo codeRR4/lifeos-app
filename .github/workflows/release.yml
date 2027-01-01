@@ -1,0 +1,48 @@
+# Builds the Mac and Windows apps and puts both on the Releases page. Runs when the version in package.json is new.
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [package.json]
+permissions:
+  contents: write
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs: { new: "${{ steps.v.outputs.new }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          V="v$(jq -r .version package.json)"
+          if [ -z "$(git ls-remote --tags origin "refs/tags/$V")" ]; then echo "new=$V" >> "$GITHUB_OUTPUT"; fi
+  build:
+    needs: version
+    if: needs.version.outputs.new
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, file: LifeOS.dmg }
+          - { os: windows-latest, file: LifeOS-Setup.exe }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run app
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.file }}", path: "release/${{ matrix.file }}" }
+  release:   # only when both were built
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "$V" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.new }}
